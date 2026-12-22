@@ -1,0 +1,857 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the results mean, for ratios with a positive denominator: the value of a sum is the sum of the values, and so
+-- on, in lowest terms. A contract gives a result as `specs.add a b` and the like; these lemmas say what that is.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌, ◌∣◌
+from native.Bool use eqb, leb, ltb
+from Rattle.core.specs.Lemmas.Numbers.Integers.Ring use
+    *ℤ-+ℤ, *ℤ-neg_ℤ, *ℤ-one, *ℤ-zero, *ℤ_assoc, *ℤ_comm, +ℤ-*ℤ, +ℤ-zero, +ℤ_assoc, +ℤ_comm, neg_ℤ-*ℤ, neg_ℤ-+ℤ,
+    neg_ℤ-neg_ℤ, one-*ℤ, zero-*ℤ, zero-+ℤ
+from Rattle.num_rational.specs use
+    Lowest, Same, add, ceil, cmp, crossed, div, floor, is_equal, is_less, mul, order, recip, reduce, reverse, scaled,
+    sign_of, steps, sub, trunc, even, fract, half_or_more, round, unsigned_fract
+from native.Gcd use dvd-gcd
+from native.Nat use dvd-mul_left, dvd-one, dvd_refl
+from std.Bool use not
+from Rattle.num_rational.specs.Lemmas.Order use rem_smaller
+from Rattle.num_integer.specs use div_floor, mod_floor
+from Rattle.num_integer.specs.Lemmas.Floors use mod_floor_is, split_is
+from native.Nat use mod-lt
+from Rattle.core.specs.Traits.Cmp use Equal, Greater, Less, Ordering
+from Rattle.core.specs.Lemmas.Numbers.Integers.Ring use -ℤ_self
+from native.Nat use eq_of_mul-eq-mul_right, mul-le-mul_left
+from std.Logic use inl, inr, ◌⊎◌
+from Rattle.num_rational.specs.Lemmas.Lowest use lowest_one, lowest_zero, parts, reduce_general
+from Rattle.num_integer.specs use gcd, gcd_of, lcm, lcm_of
+from native.Gcd use gcd-dvd_left, gcd-dvd_right
+from Rattle.num_integer.specs.Lemmas.Divisors use gcd_comm, gcd_more, gcd_positive, lcm_is, lcm_mul
+from native.Nat use mul-div_cancel, mul-div_cancel_left, mul-pos
+from Rattle.num_rational.specs.Lemmas.Lowest use exact
+from RattleIntegers.Integer use
+    eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, neg_ℤ, negative_part, negsuc, pos, positive_part, ℤ, ◌%ℤ◌, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌,
+    ◌/ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use
+    eq_of_parts, integers, magnitude-parts, negative_part-mul, negative_part-neg, positive_part-mul, positive_part-neg
+from std.Bool use Bool, cond, false, true
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- The integers as a commutative ring: `simp ring` multiplies out and sorts
+
+pub *ℤ_left_comm : (a b c : ℤ) → a *ℤ (b *ℤ c) ≡ b *ℤ (a *ℤ c)
+*ℤ_left_comm a b c = sym (*ℤ_assoc a b c) ∙ ap (λ it. it *ℤ c) (*ℤ_comm a b) ∙ *ℤ_assoc b a c
+
+pub +ℤ_left_comm : (a b c : ℤ) → a +ℤ (b +ℤ c) ≡ b +ℤ (a +ℤ c)
++ℤ_left_comm a b c = sym (+ℤ_assoc a b c) ∙ ap (λ it. it +ℤ c) (+ℤ_comm a b) ∙ +ℤ_assoc b a c
+
+pub ruleset ring = (*ℤ-+ℤ, +ℤ-*ℤ, *ℤ_assoc, *ℤ_comm, *ℤ_left_comm, +ℤ_assoc, +ℤ_comm, +ℤ_left_comm, *ℤ-neg_ℤ,
+    neg_ℤ-*ℤ, neg_ℤ-+ℤ, neg_ℤ-neg_ℤ, *ℤ-one, one-*ℤ, *ℤ-zero, zero-*ℤ, +ℤ-zero, zero-+ℤ)
+
+-- ---- Cancelling a positive factor
+
+-- The parts of a product by a positive number.
+pub scaled_parts : (x : ℤ) (n : ℕ)
+    → (positive_part (x *ℤ pos n) ≡ positive_part x * n) × (negative_part (x *ℤ pos n) ≡ negative_part x * n)
+scaled_parts x n = (positive_part-mul x (pos n) ∙ grind, negative_part-mul x (pos n) ∙ grind)
+
+pub cancel_pos : (x y : ℤ) (k : ℕ) → x *ℤ pos (suc k) ≡ y *ℤ pos (suc k) → x ≡ y
+cancel_pos x y k same =
+    let (px, nx) = scaled_parts x (suc k) in
+    let (py, ny) = scaled_parts y (suc k) in
+    let parts : (positive_part x + negative_part y) * suc k ≡ (positive_part y + negative_part x) * suc k =
+      grind (same, px, nx, py, ny) in
+    eq_of_parts x y (grind (parts))
+
+pub cancel : (x y c : ℤ) → ¬ (c ≡ pos 0) → x *ℤ c ≡ y *ℤ c → x ≡ y
+cancel x y (pos zero) nonzero _ = absurd (nonzero refl)
+cancel x y (pos (suc k)) _ same = cancel_pos x y k same
+cancel x y (negsuc k) _ same =
+    let turned : neg_ℤ (x *ℤ pos (suc k)) ≡ neg_ℤ (y *ℤ pos (suc k)) =
+      sym (*ℤ-neg_ℤ x (pos (suc k))) ∙ same ∙ *ℤ-neg_ℤ y (pos (suc k)) in
+    cancel_pos x y k (sym (neg_ℤ-neg_ℤ (x *ℤ pos (suc k))) ∙ ap neg_ℤ turned ∙ neg_ℤ-neg_ℤ (y *ℤ pos (suc k)))
+
+-- ---- Values
+
+-- A ratio with the value of n/d has that of n'/d' too, if n/d and n'/d' are equal.
+pub same_move : (r : ℤ × ℤ) (n d n' d' : ℤ) → Same r n d → n *ℤ d' ≡ n' *ℤ d → ¬ (d ≡ pos 0) → Same r n' d'
+same_move r n d n' d' same moved nonzero =
+    let s1 : r.0 *ℤ d' *ℤ d ≡ r.0 *ℤ d *ℤ d' = simp ring in
+    let s2 : n *ℤ r.1 *ℤ d' ≡ n *ℤ d' *ℤ r.1 = simp ring in
+    let s3 : n' *ℤ d *ℤ r.1 ≡ n' *ℤ r.1 *ℤ d = simp ring in
+    let chain : r.0 *ℤ d' *ℤ d ≡ n' *ℤ r.1 *ℤ d =
+      s1 ∙ ap (λ it. it *ℤ d') same ∙ s2 ∙ ap (λ it. it *ℤ r.1) moved ∙ s3 in
+    cancel (r.0 *ℤ d') (n' *ℤ r.1) d nonzero chain
+
+-- `reduce` gives lowest terms with the same value, for any denominator but 0.
+reduce_by : (n d : ℤ) (z e : Bool) → eqb_ℤ n (pos 0) ≡ z → eqb_ℤ n d ≡ e → ¬ (d ≡ pos 0)
+    → Lowest (reduce n d) × Same (reduce n d) n d
+reduce_by n d true e z_is e_is _ =
+    let zero : n ≡ pos 0 = eq_of_parts n (pos 0) (grind only (z_is)) in
+    rw z_is (subst (λ it. Lowest (pos 0, pos 1) × Same (pos 0, pos 1) it d) (sym zero) (lowest_zero d))
+reduce_by n d false true z_is e_is _ =
+    let one : n ≡ d = eq_of_parts n d (grind only (e_is)) in
+    rw (z_is, e_is) (subst (λ it. Lowest (pos 1, pos 1) × Same (pos 1, pos 1) it d) (sym one) (lowest_one d))
+reduce_by n d false false z_is e_is nonzero =
+    let some : ¬ (n ≡ pos 0) = λ nil. absurd (grind (integers, z_is, nil)) in
+    rw (z_is, e_is) (reduce_general n d some nonzero)
+
+pub reduce_meaning : (n d : ℤ) → ¬ (d ≡ pos 0) → Lowest (reduce n d) × Same (reduce n d) n d
+reduce_meaning n d nonzero = reduce_by n d (eqb_ℤ n (pos 0)) (eqb_ℤ n d) refl refl nonzero
+
+-- A positive integer is `pos` of a positive number.
+pub positive_is : (x : ℤ) → pos 0 <ℤ x → (x ≡ pos (magnitude x)) × (0 < magnitude x)
+positive_is (pos n) more = (refl, grind (integers, more))
+positive_is (negsuc n) more = absurd (grind (integers, more))
+
+-- The least common multiple of two positive numbers, over each of them.
+pub lcm_over : (a b : ℕ) → 0 < a → 0 < b
+    → (lcm a b / a * a ≡ lcm a b) × (lcm a b / b * b ≡ lcm a b) × (0 < lcm a b)
+lcm_over a b more_a more_b =
+    let (ea, eb, _, some_a, some_b, _) = parts a b more_a more_b in
+    let left : lcm a b ≡ a * (b / gcd a b) = sym (lcm_mul a b more_b) in
+    let right : lcm a b ≡ a / gcd a b * b = sym (lcm_is a b more_a) in
+    let over_a : lcm a b / a ≡ b / gcd a b =
+      ap (λ it. it / a) left ∙ mul-div_cancel_left (b / gcd a b) more_a in
+    let over_b : lcm a b / b ≡ a / gcd a b = ap (λ it. it / b) right ∙ mul-div_cancel (a / gcd a b) more_b in
+    (grind (over_a, left), grind (over_b, right), grind (left, some_b, more_a))
+
+-- ---- Sums and differences
+
+add_pos : (a0 b0 : ℤ) (A B : ℕ) (e : Bool) → 0 < A → 0 < B → eqb_ℤ (pos A) (pos B) ≡ e
+    → Lowest (add (a0, pos A) (b0, pos B))
+      × Same (add (a0, pos A) (b0, pos B)) (a0 *ℤ pos B +ℤ b0 *ℤ pos A) (pos A *ℤ pos B)
+add_pos a0 b0 A B true more_a more_b e_is =
+    let same_ab : pos A ≡ pos B = eq_of_parts (pos A) (pos B) (grind only (e_is)) in
+    let nb : ¬ (pos B ≡ pos 0) = λ nil. absurd (grind (integers, nil, more_b)) in
+    let (low, same) = reduce_meaning (a0 +ℤ b0) (pos B) nb in
+    let moved : (a0 +ℤ b0) *ℤ (pos A *ℤ pos B) ≡ (a0 *ℤ pos B +ℤ b0 *ℤ pos A) *ℤ pos B =
+      subst (λ it. (a0 +ℤ b0) *ℤ (it *ℤ pos B) ≡ (a0 *ℤ pos B +ℤ b0 *ℤ it) *ℤ pos B) (sym same_ab) (simp ring) in
+    rw e_is (low, same_move _ (a0 +ℤ b0) (pos B) _ _ same moved nb)
+add_pos a0 b0 A B false more_a more_b e_is =
+    let (ea, eb, some_l) = lcm_over A B more_a more_b in
+    let u = pos (lcm A B / A) in
+    let v = pos (lcm A B / B) in
+    let l = pos (lcm A B) in
+    let eu : u *ℤ pos A ≡ l = ap pos ea in
+    let ev : v *ℤ pos B ≡ l = ap pos eb in
+    let nonzero : ¬ (l ≡ pos 0) = λ nil. absurd (grind (integers, nil, some_l)) in
+    let (low, same) = reduce_meaning (a0 *ℤ u +ℤ b0 *ℤ v) l nonzero in
+    let moved : (a0 *ℤ u +ℤ b0 *ℤ v) *ℤ (pos A *ℤ pos B) ≡ (a0 *ℤ pos B +ℤ b0 *ℤ pos A) *ℤ l =
+      let s1 : (a0 *ℤ pos B +ℤ b0 *ℤ pos A) *ℤ l ≡ a0 *ℤ pos B *ℤ l +ℤ b0 *ℤ pos A *ℤ l = simp ring in
+      let s2 : a0 *ℤ pos B *ℤ (u *ℤ pos A) +ℤ b0 *ℤ pos A *ℤ (v *ℤ pos B) ≡ (a0 *ℤ u +ℤ b0 *ℤ v) *ℤ (pos A *ℤ pos B) =
+        simp ring in
+      sym (s1 ∙ (λ i. a0 *ℤ pos B *ℤ sym eu i +ℤ b0 *ℤ pos A *ℤ sym ev i) ∙ s2) in
+    rw e_is (low, same_move _ (a0 *ℤ u +ℤ b0 *ℤ v) l _ _ same moved nonzero)
+
+sub_pos : (a0 b0 : ℤ) (A B : ℕ) (e : Bool) → 0 < A → 0 < B → eqb_ℤ (pos A) (pos B) ≡ e
+    → Lowest (sub (a0, pos A) (b0, pos B))
+      × Same (sub (a0, pos A) (b0, pos B)) (a0 *ℤ pos B -ℤ b0 *ℤ pos A) (pos A *ℤ pos B)
+sub_pos a0 b0 A B true more_a more_b e_is =
+    let same_ab : pos A ≡ pos B = eq_of_parts (pos A) (pos B) (grind only (e_is)) in
+    let nb : ¬ (pos B ≡ pos 0) = λ nil. absurd (grind (integers, nil, more_b)) in
+    let (low, same) = reduce_meaning (a0 -ℤ b0) (pos B) nb in
+    let moved : (a0 -ℤ b0) *ℤ (pos A *ℤ pos B) ≡ (a0 *ℤ pos B -ℤ b0 *ℤ pos A) *ℤ pos B =
+      subst (λ it. (a0 -ℤ b0) *ℤ (it *ℤ pos B) ≡ (a0 *ℤ pos B -ℤ b0 *ℤ it) *ℤ pos B) (sym same_ab) (simp ring) in
+    rw e_is (low, same_move _ (a0 -ℤ b0) (pos B) _ _ same moved nb)
+sub_pos a0 b0 A B false more_a more_b e_is =
+    let (ea, eb, some_l) = lcm_over A B more_a more_b in
+    let u = pos (lcm A B / A) in
+    let v = pos (lcm A B / B) in
+    let l = pos (lcm A B) in
+    let eu : u *ℤ pos A ≡ l = ap pos ea in
+    let ev : v *ℤ pos B ≡ l = ap pos eb in
+    let nonzero : ¬ (l ≡ pos 0) = λ nil. absurd (grind (integers, nil, some_l)) in
+    let (low, same) = reduce_meaning (a0 *ℤ u -ℤ b0 *ℤ v) l nonzero in
+    let moved : (a0 *ℤ u -ℤ b0 *ℤ v) *ℤ (pos A *ℤ pos B) ≡ (a0 *ℤ pos B -ℤ b0 *ℤ pos A) *ℤ l =
+      let s1 : (a0 *ℤ pos B -ℤ b0 *ℤ pos A) *ℤ l ≡ a0 *ℤ pos B *ℤ l -ℤ b0 *ℤ pos A *ℤ l = simp ring in
+      let s2 : a0 *ℤ pos B *ℤ (u *ℤ pos A) -ℤ b0 *ℤ pos A *ℤ (v *ℤ pos B) ≡ (a0 *ℤ u -ℤ b0 *ℤ v) *ℤ (pos A *ℤ pos B) =
+        simp ring in
+      sym (s1 ∙ (λ i. a0 *ℤ pos B *ℤ sym eu i -ℤ b0 *ℤ pos A *ℤ sym ev i) ∙ s2) in
+    rw e_is (low, same_move _ (a0 *ℤ u -ℤ b0 *ℤ v) l _ _ same moved nonzero)
+
+pub add_meaning : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1
+    → Lowest (add a b) × Same (add a b) (a.0 *ℤ b.1 +ℤ b.0 *ℤ a.1) (a.1 *ℤ b.1)
+add_meaning a b pa pb =
+    let (ia, ma) = positive_is a.1 pa in
+    let (ib, mb) = positive_is b.1 pb in
+    let P = λ (x y : ℤ). Lowest (add (a.0, x) (b.0, y)) × Same (add (a.0, x) (b.0, y)) (a.0 *ℤ y +ℤ b.0 *ℤ x) (x *ℤ y) in
+    let core : P (pos (magnitude a.1)) (pos (magnitude b.1)) =
+      add_pos a.0 b.0 (magnitude a.1) (magnitude b.1) _ ma mb refl in
+    subst (λ x. P x b.1) (sym ia) (subst (λ y. P (pos (magnitude a.1)) y) (sym ib) core)
+
+pub sub_meaning : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1
+    → Lowest (sub a b) × Same (sub a b) (a.0 *ℤ b.1 -ℤ b.0 *ℤ a.1) (a.1 *ℤ b.1)
+sub_meaning a b pa pb =
+    let (ia, ma) = positive_is a.1 pa in
+    let (ib, mb) = positive_is b.1 pb in
+    let P = λ (x y : ℤ). Lowest (sub (a.0, x) (b.0, y)) × Same (sub (a.0, x) (b.0, y)) (a.0 *ℤ y -ℤ b.0 *ℤ x) (x *ℤ y) in
+    let core : P (pos (magnitude a.1)) (pos (magnitude b.1)) =
+      sub_pos a.0 b.0 (magnitude a.1) (magnitude b.1) _ ma mb refl in
+    subst (λ x. P x b.1) (sym ia) (subst (λ y. P (pos (magnitude a.1)) y) (sym ib) core)
+
+-- ---- Products and quotients
+
+-- An integer divided exactly by a positive number, times it.
+pub div_exact : (a : ℤ) (g : ℕ) → 0 < g → g ∣ magnitude a → a /ℤ pos g *ℤ pos g ≡ a
+div_exact (pos m) g _ on = ap pos (exact m g on)
+div_exact (negsuc m) g more on =
+    let whole = exact (suc m) g on in
+    let (pp, np) = scaled_parts (negsuc m /ℤ pos g) g in
+    eq_of_parts _ _ (grind (integers, whole, pp, np))
+
+pub nonzero_mul : (x y : ℤ) → ¬ (x ≡ pos 0) → ¬ (y ≡ pos 0) → ¬ (x *ℤ y ≡ pos 0)
+nonzero_mul x y some_x some_y nil =
+    let mx : 0 < magnitude x = grind (integers, some_x) in
+    let my : 0 < magnitude y = grind (integers, some_y) in
+    let both = mul-pos mx my in
+    let pp = positive_part-mul x y in
+    let np = negative_part-mul x y in
+    absurd (grind (integers, nil, both, pp, np, magnitude-parts x, magnitude-parts y))
+
+-- The crate's product of a/b and c/d, with the gcds taken out first, has the value of ac/bd.
+pub crossed_meaning : (a b c d : ℤ) → ¬ (b ≡ pos 0) → ¬ (d ≡ pos 0)
+    → ((crossed a b c d).0 *ℤ (b *ℤ d) ≡ (a *ℤ c) *ℤ (crossed a b c d).1) × ¬ ((crossed a b c d).1 ≡ pos 0)
+crossed_meaning a b c d some_b some_d =
+    let g1 = gcd (magnitude a) (magnitude d) in
+    let g2 = gcd (magnitude b) (magnitude c) in
+    let more_1 : 0 < g1 = gcd_positive (magnitude a) (magnitude d) (grind (integers, some_d)) in
+    let more_2 : 0 < g2 = gcd_more (magnitude b) (magnitude c) (grind (integers, some_b)) in
+    let ea : a /ℤ pos g1 *ℤ pos g1 ≡ a = div_exact a g1 more_1 (gcd-dvd_left (magnitude a) (magnitude d)) in
+    let ed : d /ℤ pos g1 *ℤ pos g1 ≡ d = div_exact d g1 more_1 (gcd-dvd_right (magnitude a) (magnitude d)) in
+    let eb : b /ℤ pos g2 *ℤ pos g2 ≡ b = div_exact b g2 more_2 (gcd-dvd_left (magnitude b) (magnitude c)) in
+    let ec : c /ℤ pos g2 *ℤ pos g2 ≡ c = div_exact c g2 more_2 (gcd-dvd_right (magnitude b) (magnitude c)) in
+    let a' = a /ℤ pos g1 in
+    let d' = d /ℤ pos g1 in
+    let b' = b /ℤ pos g2 in
+    let c' = c /ℤ pos g2 in
+    let left : a' *ℤ c' *ℤ (b *ℤ d) ≡ a' *ℤ c' *ℤ (b' *ℤ pos g2 *ℤ (d' *ℤ pos g1)) =
+      λ i. a' *ℤ c' *ℤ (sym eb i *ℤ sym ed i) in
+    let right : a *ℤ c *ℤ (b' *ℤ d') ≡ a' *ℤ pos g1 *ℤ (c' *ℤ pos g2) *ℤ (b' *ℤ d') =
+      λ i. sym ea i *ℤ sym ec i *ℤ (b' *ℤ d') in
+    let middle : a' *ℤ c' *ℤ (b' *ℤ pos g2 *ℤ (d' *ℤ pos g1)) ≡ a' *ℤ pos g1 *ℤ (c' *ℤ pos g2) *ℤ (b' *ℤ d') =
+      simp ring in
+    let some_b' : ¬ (b' ≡ pos 0) = λ nil. some_b (sym eb ∙ ap (λ it. it *ℤ pos g2) nil ∙ zero-*ℤ (pos g2)) in
+    let some_d' : ¬ (d' ≡ pos 0) = λ nil. some_d (sym ed ∙ ap (λ it. it *ℤ pos g1) nil ∙ zero-*ℤ (pos g1)) in
+    (left ∙ middle ∙ sym right, nonzero_mul b' d' some_b' some_d')
+
+pub mul_meaning : (x y : ℤ × ℤ) → pos 0 <ℤ x.1 → pos 0 <ℤ y.1
+    → Lowest (mul x y) × Same (mul x y) (x.0 *ℤ y.0) (x.1 *ℤ y.1)
+mul_meaning x y px py =
+    let (moved, nonzero) = crossed_meaning x.0 x.1 y.0 y.1 (λ nil. absurd (grind (integers, nil, px)))
+      (λ nil. absurd (grind (integers, nil, py))) in
+    let (low, same) = reduce_meaning (crossed x.0 x.1 y.0 y.1).0 (crossed x.0 x.1 y.0 y.1).1 nonzero in
+    (low, same_move _ (crossed x.0 x.1 y.0 y.1).0 (crossed x.0 x.1 y.0 y.1).1 _ _ same moved nonzero)
+
+-- Dividing by a ratio that isn't 0.
+pub div_meaning : (x y : ℤ × ℤ) → pos 0 <ℤ x.1 → pos 0 <ℤ y.1 → ¬ (y.0 ≡ pos 0)
+    → Lowest (div x y) × Same (div x y) (x.0 *ℤ y.1) (x.1 *ℤ y.0)
+div_meaning x y px py some =
+    let (moved, nonzero) = crossed_meaning x.0 x.1 y.1 y.0 (λ nil. absurd (grind (integers, nil, px))) some in
+    let (low, same) = reduce_meaning (crossed x.0 x.1 y.1 y.0).0 (crossed x.0 x.1 y.1 y.0).1 nonzero in
+    (low, same_move _ (crossed x.0 x.1 y.1 y.0).0 (crossed x.0 x.1 y.1 y.0).1 _ _ same moved nonzero)
+
+-- ---- The reciprocal and the negation
+
+pub magnitude-neg : (x : ℤ) → magnitude (neg_ℤ x) ≡ magnitude x
+magnitude-neg x = grind (magnitude-parts x, magnitude-parts (neg_ℤ x), positive_part-neg x, negative_part-neg x)
+
+recip_by : (r : ℤ × ℤ) (p : Bool) → ltb_ℤ (pos 0) r.0 ≡ p → pos 0 <ℤ r.1 → ¬ (r.0 ≡ pos 0)
+    → Same (recip r) r.1 r.0 × (Lowest r → Lowest (recip r))
+recip_by r true p_is _ _ =
+    rw p_is (refl, λ low. (grind (integers, p_is), gcd_comm (magnitude r.1) (magnitude r.0) ∙ low.1))
+recip_by r false p_is _ some =
+    let turned : neg_ℤ r.1 *ℤ r.0 ≡ r.1 *ℤ neg_ℤ r.0 = neg_ℤ-*ℤ r.1 r.0 ∙ sym (*ℤ-neg_ℤ r.1 r.0) in
+    rw p_is (turned, λ low.
+      (grind (integers, p_is, some),
+        (λ i. gcd (magnitude-neg r.1 i) (magnitude-neg r.0 i)) ∙ gcd_comm (magnitude r.1) (magnitude r.0) ∙ low.1))
+
+-- The reciprocal of a ratio that isn't 0 has the value of d/n, and keeps lowest terms.
+pub recip_meaning : (r : ℤ × ℤ) → pos 0 <ℤ r.1 → ¬ (r.0 ≡ pos 0)
+    → Same (recip r) r.1 r.0 × (Lowest r → Lowest (recip r))
+recip_meaning r more some = recip_by r (ltb_ℤ (pos 0) r.0) refl more some
+
+-- Negating the numerator keeps lowest terms.
+pub neg_lowest : (r : ℤ × ℤ) → Lowest r → Lowest (neg_ℤ r.0, r.1)
+neg_lowest r low = (low.0, ap (λ it. gcd it (magnitude r.1)) (magnitude-neg r.0) ∙ low.1)
+
+-- ---- Order
+
+ltb_scale : (a b n : ℕ) → 0 < n → ltb (a * n) (b * n) ≡ ltb a b
+ltb_scale a b n more = by (ltb a b) refl
+  where
+    by : (t : Bool) → ltb a b ≡ t → ltb (a * n) (b * n) ≡ ltb a b
+    by true is = let le = mul-le-mul_left {m = suc a} {n = b} n (grind (is)) in grind (is, le, more)
+    by false is = let le = mul-le-mul_left {m = b} {n = a} n (grind (is)) in grind (is, le)
+
+eqb_scale : (a b n : ℕ) → 0 < n → eqb (a * n) (b * n) ≡ eqb a b
+eqb_scale a b n more = by (eqb a b) refl
+  where
+    by : (t : Bool) → eqb a b ≡ t → eqb (a * n) (b * n) ≡ eqb a b
+    by true is = grind (is)
+    by false is = let apart = λ (e : a * n ≡ b * n). eq_of_mul-eq-mul_right n more a b e in grind (is, apart)
+
+pub ltb_scale_ℤ : (x y c : ℤ) → pos 0 <ℤ c → ltb_ℤ (x *ℤ c) (y *ℤ c) ≡ ltb_ℤ x y
+ltb_scale_ℤ x y c more =
+    let (is, some) = positive_is c more in
+    let (px, nx) = scaled_parts x (magnitude c) in
+    let (py, ny) = scaled_parts y (magnitude c) in
+    let step = ltb_scale (positive_part x + negative_part y) (positive_part y + negative_part x) (magnitude c) some in
+    subst (λ it. ltb_ℤ (x *ℤ it) (y *ℤ it) ≡ ltb_ℤ x y) (sym is) (grind (px, nx, py, ny, step))
+
+pub eqb_scale_ℤ : (x y c : ℤ) → pos 0 <ℤ c → eqb_ℤ (x *ℤ c) (y *ℤ c) ≡ eqb_ℤ x y
+eqb_scale_ℤ x y c more =
+    let (is, some) = positive_is c more in
+    let (px, nx) = scaled_parts x (magnitude c) in
+    let (py, ny) = scaled_parts y (magnitude c) in
+    let step = eqb_scale (positive_part x + negative_part y) (positive_part y + negative_part x) (magnitude c) some in
+    subst (λ it. eqb_ℤ (x *ℤ it) (y *ℤ it) ≡ eqb_ℤ x y) (sym is) (grind (px, nx, py, ny, step))
+
+-- Multiplying both by a positive number keeps the order.
+pub order_scale : (x y c : ℤ) → pos 0 <ℤ c → order (x *ℤ c) (y *ℤ c) ≡ order x y
+order_scale x y c more = rw (ltb_scale_ℤ x y c more, eqb_scale_ℤ x y c more) refl
+
++ℤ_parts : (a b : ℤ)
+    → positive_part (a +ℤ b) + negative_part a + negative_part b
+      ≡ negative_part (a +ℤ b) + positive_part a + positive_part b
++ℤ_parts _ _ = omega integers
+
+-- Adding the same keeps the order.
+pub order_shift : (x y z : ℤ) → order (x +ℤ z) (y +ℤ z) ≡ order x y
+order_shift x y z =
+    let lt : ltb_ℤ (x +ℤ z) (y +ℤ z) ≡ ltb_ℤ x y = grind (+ℤ_parts x z, +ℤ_parts y z) in
+    let eq : eqb_ℤ (x +ℤ z) (y +ℤ z) ≡ eqb_ℤ x y = grind (+ℤ_parts x z, +ℤ_parts y z) in
+    rw (lt, eq) refl
+
+order_flip_ℕ : (a b : ℕ)
+    → cond (ltb b a) Less (cond (eqb b a) Equal Greater) ≡ reverse (cond (ltb a b) Less (cond (eqb a b) Equal Greater))
+order_flip_ℕ a b = by (ltb a b) (ltb b a) refl refl
+  where
+    by : (s t : Bool) → ltb a b ≡ s → ltb b a ≡ t
+      → cond (ltb b a) Less (cond (eqb b a) Equal Greater) ≡ reverse (cond (ltb a b) Less (cond (eqb a b) Equal Greater))
+    by true true s_is t_is = absurd (grind (s_is, t_is))
+    by true false s_is t_is = let e : eqb b a ≡ false = grind (s_is) in rw (s_is, t_is, e) refl
+    by false true s_is t_is = let e : eqb a b ≡ false = grind (t_is) in rw (s_is, t_is, e) refl
+    by false false s_is t_is =
+      let e : eqb b a ≡ true = grind (s_is, t_is) in
+      let f : eqb a b ≡ true = grind (s_is, t_is) in
+      rw (s_is, t_is, e, f) refl
+
+-- The other way round, the order is reversed.
+pub order_flip : (x y : ℤ) → order y x ≡ reverse (order x y)
+order_flip x y = order_flip_ℕ (positive_part x + negative_part y) (positive_part y + negative_part x)
+
+-- Negating both reverses it.
+pub order_neg : (x y : ℤ) → order (neg_ℤ x) (neg_ℤ y) ≡ order y x
+order_neg x y =
+    let lt : ltb_ℤ (neg_ℤ x) (neg_ℤ y) ≡ ltb_ℤ y x =
+      grind (positive_part-neg x, negative_part-neg x, positive_part-neg y, negative_part-neg y) in
+    let eq : eqb_ℤ (neg_ℤ x) (neg_ℤ y) ≡ eqb_ℤ y x =
+      grind (positive_part-neg x, negative_part-neg x, positive_part-neg y, negative_part-neg y) in
+    rw (lt, eq) refl
+
+-- ---- Rounding down
+
+-- A number is its quotient rounded down times a positive divisor, and a rest from 0 up to the divisor.
+pub floor_parts : (a c : ℤ) → pos 0 <ℤ c
+    → (a ≡ div_floor a c *ℤ c +ℤ mod_floor a c) × (pos 0 ≤ℤ mod_floor a c) × (mod_floor a c <ℤ c)
+floor_parts a c more =
+    let nonzero : ¬ (c ≡ pos 0) = λ nil. absurd (grind (integers, nil, more)) in
+    let q = div_floor a c in
+    let back : q *ℤ c +ℤ (a -ℤ c *ℤ q) ≡ a =
+      ap (λ it. it +ℤ (a -ℤ c *ℤ q)) (*ℤ_comm q c) ∙ +ℤ_left_comm (c *ℤ q) a (neg_ℤ (c *ℤ q))
+      ∙ ap (λ it. a +ℤ it) (-ℤ_self (c *ℤ q)) ∙ +ℤ-zero a in
+    let is = mod_floor_is a c nonzero in
+    let small = rem_smaller a c nonzero in
+    (sym back, grind (integers, is, small, more), grind (integers, is, small, more))
+
+-- ---- Comparison
+
+pub positive_mul : (x y : ℤ) → pos 0 <ℤ x → pos 0 <ℤ y → pos 0 <ℤ x *ℤ y
+positive_mul x y px py =
+    let (ix, mx) = positive_is x px in
+    let (iy, my) = positive_is y py in
+    let both = mul-pos mx my in
+    subst (λ it. pos 0 <ℤ it *ℤ y) (sym ix)
+      (subst (λ it. pos 0 <ℤ pos (magnitude x) *ℤ it) (sym iy) (grind (integers, both)))
+
+-- A number and a rest below a positive P, against another with another rest: the numbers decide.
+linear : (X Y P U V : ℤ) → ltb_ℤ Y (X +ℤ P) ≡ false → ltb_ℤ U P ≡ true → ltb_ℤ V (pos 0) ≡ false
+    → ltb_ℤ (X +ℤ U) (Y +ℤ V) ≡ true
+linear X Y P U V far u_small v_some = grind (+ℤ_parts X P, +ℤ_parts X U, +ℤ_parts Y V, far, u_small, v_some)
+
+blocks : (qa qb P U V : ℤ) → pos 0 <ℤ P → ltb_ℤ U P ≡ true → ltb_ℤ V (pos 0) ≡ false → ltb_ℤ qa qb ≡ true
+    → ltb_ℤ (qa *ℤ P +ℤ U) (qb *ℤ P +ℤ V) ≡ true
+blocks qa qb P U V more u_small v_some less =
+    let step : ltb_ℤ (qb *ℤ P) ((qa +ℤ pos 1) *ℤ P) ≡ false =
+      ltb_scale_ℤ qb (qa +ℤ pos 1) P more ∙ grind (integers, less, +ℤ_parts qa (pos 1)) in
+    let spread : (qa +ℤ pos 1) *ℤ P ≡ qa *ℤ P +ℤ P = simp ring in
+    linear (qa *ℤ P) (qb *ℤ P) P U V (subst (λ it. ltb_ℤ (qb *ℤ P) it ≡ false) spread step) u_small v_some
+
+blocks_order : (qa qb P U V : ℤ) → pos 0 <ℤ P → ltb_ℤ U P ≡ true → ltb_ℤ U (pos 0) ≡ false
+    → ltb_ℤ V P ≡ true → ltb_ℤ V (pos 0) ≡ false → eqb_ℤ qa qb ≡ false
+    → order (qa *ℤ P +ℤ U) (qb *ℤ P +ℤ V) ≡ order qa qb
+blocks_order qa qb P U V more u_small u_some v_small v_some apart = by (ltb_ℤ qa qb) refl
+  where
+    by : (t : Bool) → ltb_ℤ qa qb ≡ t → order (qa *ℤ P +ℤ U) (qb *ℤ P +ℤ V) ≡ order qa qb
+    by true less = rw (blocks qa qb P U V more u_small v_some less, less) refl
+    by false not_less =
+      let more_q : ltb_ℤ qb qa ≡ true = grind (not_less, apart) in
+      let l1 : order (qb *ℤ P +ℤ V) (qa *ℤ P +ℤ U) ≡ Less = rw (blocks qb qa P V U more v_small u_some more_q) refl in
+      let l2 : order qa qb ≡ Greater = rw (not_less, apart) refl in
+      order_flip (qb *ℤ P +ℤ V) (qa *ℤ P +ℤ U) ∙ ap reverse l1 ∙ sym l2
+
+abbrev CmpGoal : ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+CmpGoal k a b = cmp (suc k) a b ≡ order (a.0 *ℤ b.1) (b.0 *ℤ a.1)
+
+cmp_den : (k : ℕ) (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → eqb_ℤ a.1 b.1 ≡ true → CmpGoal k a b
+cmp_den k a b pa pb d =
+    let same : a.1 ≡ b.1 = eq_of_parts a.1 b.1 (grind only (d)) in
+    let up : ltb_ℤ a.1 (pos 0) ≡ false = grind (integers, pa) in
+    rw (d, up) (sym (ap (λ it. order (a.0 *ℤ b.1) (b.0 *ℤ it)) same ∙ order_scale a.0 b.0 b.1 pb))
+
+cmp_num : (k : ℕ) (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → eqb_ℤ a.1 b.1 ≡ false → eqb_ℤ a.0 b.0 ≡ true
+    → CmpGoal k a b
+cmp_num k a b pa pb d e =
+    let same : a.0 ≡ b.0 = eq_of_parts a.0 b.0 (grind only (e)) in
+    let target : order (a.0 *ℤ b.1) (b.0 *ℤ a.1) ≡ order (a.0 *ℤ b.1) (a.0 *ℤ a.1) =
+      ap (λ it. order (a.0 *ℤ b.1) (it *ℤ a.1)) (sym same) in
+    let unf : cmp (suc k) a b
+        ≡ cond (eqb_ℤ a.0 (pos 0)) Equal (cond (ltb_ℤ a.0 (pos 0)) (order a.1 b.1) (reverse (order a.1 b.1))) =
+      rw (d, e) refl in
+    unf ∙ sym (target ∙ by (eqb_ℤ a.0 (pos 0)) (ltb_ℤ a.0 (pos 0)) refl refl)
+  where
+    by : (z n : Bool) → eqb_ℤ a.0 (pos 0) ≡ z → ltb_ℤ a.0 (pos 0) ≡ n
+      → order (a.0 *ℤ b.1) (a.0 *ℤ a.1)
+        ≡ cond (eqb_ℤ a.0 (pos 0)) Equal (cond (ltb_ℤ a.0 (pos 0)) (order a.1 b.1) (reverse (order a.1 b.1)))
+    by true n z_is n_is =
+      let za : a.0 ≡ pos 0 = eq_of_parts a.0 (pos 0) (grind only (z_is)) in
+      rw z_is (ap (λ it. order (it *ℤ b.1) (it *ℤ a.1)) za ∙ (λ i. order (zero-*ℤ b.1 i) (zero-*ℤ a.1 i)))
+    by false true z_is n_is =
+      let m = neg_ℤ a.0 in
+      let mp : pos 0 <ℤ m = grind (integers, n_is, positive_part-neg a.0, negative_part-neg a.0) in
+      let e1 : a.0 *ℤ b.1 ≡ neg_ℤ (b.1 *ℤ m) = simp ring in
+      let e2 : a.0 *ℤ a.1 ≡ neg_ℤ (a.1 *ℤ m) = simp ring in
+      rw (z_is, n_is) ((λ i. order (e1 i) (e2 i)) ∙ order_neg (b.1 *ℤ m) (a.1 *ℤ m) ∙ order_scale a.1 b.1 m mp)
+    by false false z_is n_is =
+      let pa0 : pos 0 <ℤ a.0 = grind (integers, z_is, n_is) in
+      rw (z_is, n_is)
+        ((λ i. order (*ℤ_comm a.0 b.1 i) (*ℤ_comm a.0 a.1 i)) ∙ order_scale b.1 a.1 a.0 pa0 ∙ order_flip a.1 b.1)
+
+abbrev CmpBelow : ℕ → Type 0
+CmpBelow j = (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → magnitude a.1 + magnitude b.1 ≤ j → CmpGoal j a b
+
+-- The rests after the integer parts, when those are equal.
+floor_rest : (j : ℕ) → CmpBelow j → (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1
+    → magnitude a.1 + magnitude b.1 ≤ suc j
+    → (s t : Bool) → eqb_ℤ (mod_floor a.0 a.1) (pos 0) ≡ s → eqb_ℤ (mod_floor b.0 b.1) (pos 0) ≡ t
+    → order (mod_floor a.0 a.1 *ℤ b.1) (mod_floor b.0 b.1 *ℤ a.1)
+      ≡ cond (eqb_ℤ (mod_floor a.0 a.1) (pos 0)) (cond (eqb_ℤ (mod_floor b.0 b.1) (pos 0)) Equal Less)
+          (cond (eqb_ℤ (mod_floor b.0 b.1) (pos 0)) Greater
+            (reverse (cmp (suc j) (a.1, mod_floor a.0 a.1) (b.1, mod_floor b.0 b.1))))
+floor_rest j ih a b pa pb fuel true true s_is t_is =
+    let zu = ap (λ it. it *ℤ b.1) (eq_of_parts (mod_floor a.0 a.1) (pos 0) (grind only (s_is))) ∙ zero-*ℤ b.1 in
+    let zv = ap (λ it. it *ℤ a.1) (eq_of_parts (mod_floor b.0 b.1) (pos 0) (grind only (t_is))) ∙ zero-*ℤ a.1 in
+    rw (s_is, t_is) (λ i. order (zu i) (zv i))
+floor_rest j ih a b pa pb fuel true false s_is t_is =
+    let (_, mb_some, _) = floor_parts b.0 b.1 pb in
+    let zu = ap (λ it. it *ℤ b.1) (eq_of_parts (mod_floor a.0 a.1) (pos 0) (grind only (s_is))) ∙ zero-*ℤ b.1 in
+    let up : ltb_ℤ (pos 0) (mod_floor b.0 b.1 *ℤ a.1) ≡ true =
+      subst (λ it. ltb_ℤ it (mod_floor b.0 b.1 *ℤ a.1) ≡ true) (zero-*ℤ a.1)
+        (ltb_scale_ℤ (pos 0) (mod_floor b.0 b.1) a.1 pa ∙ grind (integers, t_is, mb_some)) in
+    rw (s_is, t_is) (ap (λ it. order it (mod_floor b.0 b.1 *ℤ a.1)) zu ∙ rw up refl)
+floor_rest j ih a b pa pb fuel false true s_is t_is =
+    let (_, ma_some, _) = floor_parts a.0 a.1 pa in
+    let zv = ap (λ it. it *ℤ a.1) (eq_of_parts (mod_floor b.0 b.1) (pos 0) (grind only (t_is))) ∙ zero-*ℤ a.1 in
+    let up : ltb_ℤ (pos 0) (mod_floor a.0 a.1 *ℤ b.1) ≡ true =
+      subst (λ it. ltb_ℤ it (mod_floor a.0 a.1 *ℤ b.1) ≡ true) (zero-*ℤ b.1)
+        (ltb_scale_ℤ (pos 0) (mod_floor a.0 a.1) b.1 pb ∙ grind (integers, s_is, ma_some)) in
+    let no_eq : eqb_ℤ (mod_floor a.0 a.1 *ℤ b.1) (pos 0) ≡ false = grind (up) in
+    let no_lt : ltb_ℤ (mod_floor a.0 a.1 *ℤ b.1) (pos 0) ≡ false = grind (up) in
+    rw (s_is, t_is) (ap (λ it. order (mod_floor a.0 a.1 *ℤ b.1) it) zv ∙ rw (no_lt, no_eq) refl)
+floor_rest j ih a b pa pb fuel false false s_is t_is =
+    let (_, ma_some, ma_small) = floor_parts a.0 a.1 pa in
+    let (_, mb_some, mb_small) = floor_parts b.0 b.1 pb in
+    let ma = mod_floor a.0 a.1 in
+    let mb = mod_floor b.0 b.1 in
+    let pa' : pos 0 <ℤ ma = grind (integers, s_is, ma_some) in
+    let pb' : pos 0 <ℤ mb = grind (integers, t_is, mb_some) in
+    let fuel' : magnitude ma + magnitude mb ≤ j = grind (integers, fuel, ma_small, mb_small, ma_some, mb_some, pa, pb) in
+    let step : cmp (suc j) (a.1, ma) (b.1, mb) ≡ order (a.1 *ℤ mb) (b.1 *ℤ ma) = ih (a.1, ma) (b.1, mb) pa' pb' fuel' in
+    let flipped : order (b.1 *ℤ ma) (a.1 *ℤ mb) ≡ reverse (cmp (suc j) (a.1, ma) (b.1, mb)) =
+      order_flip (a.1 *ℤ mb) (b.1 *ℤ ma) ∙ ap reverse (sym step) in
+    rw (s_is, t_is) ((λ i. order (*ℤ_comm ma b.1 i) (*ℤ_comm mb a.1 i)) ∙ flipped)
+
+-- The integer parts differ, or they are equal and the rests decide.
+floor_q : (j : ℕ) → CmpBelow j → (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1
+    → magnitude a.1 + magnitude b.1 ≤ suc j → eqb_ℤ a.1 b.1 ≡ false → eqb_ℤ a.0 b.0 ≡ false
+    → (t : Bool) → eqb_ℤ (div_floor a.0 a.1) (div_floor b.0 b.1) ≡ t → CmpGoal (suc j) a b
+floor_q j ih a b pa pb fuel d e t q_is =
+    let (da, ma_some, ma_small) = floor_parts a.0 a.1 pa in
+    let (db, mb_some, mb_small) = floor_parts b.0 b.1 pb in
+    let qa = div_floor a.0 a.1 in
+    let qb = div_floor b.0 b.1 in
+    let ma = mod_floor a.0 a.1 in
+    let mb = mod_floor b.0 b.1 in
+    let P = a.1 *ℤ b.1 in
+    let U = ma *ℤ b.1 in
+    let V = mb *ℤ a.1 in
+    let more : pos 0 <ℤ P = positive_mul a.1 b.1 pa pb in
+    let ta : a.0 *ℤ b.1 ≡ qa *ℤ P +ℤ U = ap (λ it. it *ℤ b.1) da ∙ simp ring in
+    let tb : b.0 *ℤ a.1 ≡ qb *ℤ P +ℤ V = ap (λ it. it *ℤ a.1) db ∙ simp ring in
+    let target : order (a.0 *ℤ b.1) (b.0 *ℤ a.1) ≡ order (qa *ℤ P +ℤ U) (qb *ℤ P +ℤ V) = λ i. order (ta i) (tb i) in
+    let u_small : ltb_ℤ U P ≡ true = ltb_scale_ℤ ma a.1 b.1 pb ∙ grind (integers, ma_small) in
+    let u_some : ltb_ℤ U (pos 0) ≡ false =
+      subst (λ it. ltb_ℤ U it ≡ false) (zero-*ℤ b.1) (ltb_scale_ℤ ma (pos 0) b.1 pb ∙ grind (integers, ma_some)) in
+    let v_small : ltb_ℤ V P ≡ true =
+      subst (λ it. ltb_ℤ V it ≡ true) (*ℤ_comm b.1 a.1) (ltb_scale_ℤ mb b.1 a.1 pa ∙ grind (integers, mb_small)) in
+    let v_some : ltb_ℤ V (pos 0) ≡ false =
+      subst (λ it. ltb_ℤ V it ≡ false) (zero-*ℤ a.1) (ltb_scale_ℤ mb (pos 0) a.1 pa ∙ grind (integers, mb_some)) in
+    elim t as (λ x. eqb_ℤ qa qb ≡ x → CmpGoal (suc j) a b) [
+      false ↦ λ apart.
+        let unf : cmp (suc (suc j)) a b ≡ order qa qb = rw (d, e, apart) refl in
+        unf ∙ sym (target ∙ blocks_order qa qb P U V more u_small u_some v_small v_some apart)
+    | true ↦ λ same_q.
+        let eqq : qa ≡ qb = eq_of_parts qa qb (grind only (same_q)) in
+        let rests : order (a.0 *ℤ b.1) (b.0 *ℤ a.1) ≡ order U V =
+          target ∙ (λ i. order (+ℤ_comm (qa *ℤ P) U i) (+ℤ_comm (sym eqq i *ℤ P) V i)) ∙ order_shift U V (qa *ℤ P) in
+        let unf : cmp (suc (suc j)) a b
+            ≡ cond (eqb_ℤ ma (pos 0)) (cond (eqb_ℤ mb (pos 0)) Equal Less)
+                (cond (eqb_ℤ mb (pos 0)) Greater (reverse (cmp (suc j) (a.1, ma) (b.1, mb)))) =
+          rw (d, e, same_q) refl in
+        unf ∙ sym (rests ∙ floor_rest j ih a b pa pb fuel (eqb_ℤ ma (pos 0)) (eqb_ℤ mb (pos 0)) refl refl)
+    ] q_is
+
+cmp_step : (j : ℕ) → CmpBelow j → (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1
+    → magnitude a.1 + magnitude b.1 ≤ suc j → CmpGoal (suc j) a b
+cmp_step j ih a b pa pb fuel = by (eqb_ℤ a.1 b.1) refl
+  where
+    by_num : (t : Bool) → eqb_ℤ a.0 b.0 ≡ t → eqb_ℤ a.1 b.1 ≡ false → CmpGoal (suc j) a b
+    by_num true e d = cmp_num (suc j) a b pa pb d e
+    by_num false e d = floor_q j ih a b pa pb fuel d e (eqb_ℤ (div_floor a.0 a.1) (div_floor b.0 b.1)) refl
+    by : (t : Bool) → eqb_ℤ a.1 b.1 ≡ t → CmpGoal (suc j) a b
+    by true d = cmp_den (suc j) a b pa pb d
+    by false d = by_num (eqb_ℤ a.0 b.0) refl d
+
+cmp_order : (k : ℕ) → CmpBelow k
+cmp_order zero a b pa pb fuel = absurd (grind (integers, pa, fuel))
+cmp_order (suc j) a b pa pb fuel = cmp_step j (λ a' b' p q f. cmp_order j a' b' p q f) a b pa pb fuel
+
+-- For positive denominators the crate's comparison is the order of a.0 * b.1 and b.0 * a.1.
+pub cmp_meaning : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → cmp (steps a b) a b ≡ order (a.0 *ℤ b.1) (b.0 *ℤ a.1)
+cmp_meaning a b pa pb = cmp_order (magnitude a.1 + magnitude b.1) a b pa pb (omega)
+
+-- The sign, and equality, from the comparison.
+pub sign_meaning : (r : ℤ × ℤ) → pos 0 <ℤ r.1 → sign_of r ≡ order r.0 (pos 0)
+sign_meaning r pr =
+    let one : pos 0 <ℤ pos 1 = grind integers in
+    let base = cmp_meaning r (pos 0, pos 1) pr one in
+    base ∙ (λ i. order (*ℤ-one r.0 i) (zero-*ℤ r.1 i))
+
+pub less_meaning : (x y : ℤ) → is_less (order x y) ≡ ltb_ℤ x y
+less_meaning x y = by (ltb_ℤ x y) (eqb_ℤ x y) refl refl
+  where
+    by : (s t : Bool) → ltb_ℤ x y ≡ s → eqb_ℤ x y ≡ t → is_less (order x y) ≡ ltb_ℤ x y
+    by true t s_is t_is = rw s_is refl
+    by false true s_is t_is = rw (s_is, t_is) refl
+    by false false s_is t_is = rw (s_is, t_is) refl
+
+pub equal_meaning : (x y : ℤ) → is_equal (order x y) ≡ eqb_ℤ x y
+equal_meaning x y = by (ltb_ℤ x y) (eqb_ℤ x y) refl refl
+  where
+    by : (s t : Bool) → ltb_ℤ x y ≡ s → eqb_ℤ x y ≡ t → is_equal (order x y) ≡ eqb_ℤ x y
+    by true t s_is t_is = let e : eqb_ℤ x y ≡ false = grind (s_is) in rw (s_is, e) refl
+    by false true s_is t_is = rw (s_is, t_is) refl
+    by false false s_is t_is = rw (s_is, t_is) refl
+
+-- So for positive denominators, `cmp` says Equal exactly when the crate's `==` holds, that is when the cross
+-- products are equal, and Less exactly when a.0 * b.1 < b.0 * a.1.
+pub cmp_equal : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1
+    → is_equal (cmp (steps a b) a b) ≡ eqb_ℤ (a.0 *ℤ b.1) (b.0 *ℤ a.1)
+cmp_equal a b pa pb = ap is_equal (cmp_meaning a b pa pb) ∙ equal_meaning (a.0 *ℤ b.1) (b.0 *ℤ a.1)
+
+pub cmp_less : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1
+    → is_less (cmp (steps a b) a b) ≡ ltb_ℤ (a.0 *ℤ b.1) (b.0 *ℤ a.1)
+cmp_less a b pa pb = ap is_less (cmp_meaning a b pa pb) ∙ less_meaning (a.0 *ℤ b.1) (b.0 *ℤ a.1)
+
+-- The other way round, the comparison is reversed.
+pub cmp_flip : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → cmp (steps b a) b a ≡ reverse (cmp (steps a b) a b)
+cmp_flip a b pa pb =
+    cmp_meaning b a pb pa ∙ order_flip (a.0 *ℤ b.1) (b.0 *ℤ a.1) ∙ ap reverse (sym (cmp_meaning a b pa pb))
+
+-- ---- Rounding
+
+-- Division by a positive number, toward zero.
+pub trunc_parts : (n d : ℤ) → pos 0 <ℤ d
+    → (n ≡ (n /ℤ d) *ℤ d +ℤ n %ℤ d)
+      × (ltb_ℤ n (pos 0) ≡ false → (pos 0 ≤ℤ n %ℤ d) × (n %ℤ d <ℤ d))
+      × (ltb_ℤ n (pos 0) ≡ true → (neg_ℤ d <ℤ n %ℤ d) × (n %ℤ d ≤ℤ pos 0))
+trunc_parts n d pd =
+    let (is, some) = positive_is d pd in
+    let split = split_is n d ∙ +ℤ-comm_head in
+    let lp = mod-lt (positive_part n) {m = magnitude d} some in
+    let ln = mod-lt (negative_part n) {m = magnitude d} some in
+    (split,
+      λ up. grind (integers, up, lp, ln, pd),
+      λ down. grind (integers, down, lp, ln, pd))
+  where
+    +ℤ-comm_head : d *ℤ (n /ℤ d) +ℤ n %ℤ d ≡ (n /ℤ d) *ℤ d +ℤ n %ℤ d
+    +ℤ-comm_head = ap (λ it. it +ℤ n %ℤ d) (*ℤ_comm d (n /ℤ d))
+
+lin_floor_neg : (n d X rem : ℤ) → n -ℤ d +ℤ pos 1 ≡ X +ℤ rem → neg_ℤ d <ℤ rem → rem ≤ℤ pos 0
+    → (X ≤ℤ n) × (n <ℤ X +ℤ d)
+lin_floor_neg n d X rem e lo hi = (grind (integers, e, lo, hi), grind (integers, e, lo, hi))
+
+lin_floor_pos : (n d X rem : ℤ) → n ≡ X +ℤ rem → pos 0 ≤ℤ rem → rem <ℤ d → (X ≤ℤ n) × (n <ℤ X +ℤ d)
+lin_floor_pos n d X rem e lo hi = (grind (integers, e, lo, hi), grind (integers, e, lo, hi))
+
+lin_ceil_neg : (n d X rem : ℤ) → n ≡ X +ℤ rem → neg_ℤ d <ℤ rem → rem ≤ℤ pos 0 → (X -ℤ d <ℤ n) × (n ≤ℤ X)
+lin_ceil_neg n d X rem e lo hi = (grind (integers, e, lo, hi), grind (integers, e, lo, hi))
+
+lin_ceil_pos : (n d X rem : ℤ) → n +ℤ d -ℤ pos 1 ≡ X +ℤ rem → pos 0 ≤ℤ rem → rem <ℤ d
+    → (X -ℤ d <ℤ n) × (n ≤ℤ X)
+lin_ceil_pos n d X rem e lo hi = (grind (integers, e, lo, hi), grind (integers, e, lo, hi))
+
+abbrev Floors : ℤ × ℤ → ℤ → Type 0
+Floors r q = (q *ℤ r.1 ≤ℤ r.0) × (r.0 <ℤ (q +ℤ pos 1) *ℤ r.1)
+
+abbrev Ceils : ℤ × ℤ → ℤ → Type 0
+Ceils r q = ((q -ℤ pos 1) *ℤ r.1 <ℤ r.0) × (r.0 ≤ℤ q *ℤ r.1)
+
+floors_of : (r : ℤ × ℤ) (q : ℤ) → (q *ℤ r.1 ≤ℤ r.0) × (r.0 <ℤ q *ℤ r.1 +ℤ r.1) → Floors r q
+floors_of r q both =
+    let e : (q +ℤ pos 1) *ℤ r.1 ≡ q *ℤ r.1 +ℤ r.1 = simp ring in
+    (both.0, subst (λ it. r.0 <ℤ it) (sym e) both.1)
+
+ceils_of : (r : ℤ × ℤ) (q : ℤ) → (q *ℤ r.1 -ℤ r.1 <ℤ r.0) × (r.0 ≤ℤ q *ℤ r.1) → Ceils r q
+ceils_of r q both =
+    let e : (q -ℤ pos 1) *ℤ r.1 ≡ q *ℤ r.1 -ℤ r.1 = simp ring in
+    (subst (λ it. it <ℤ r.0) (sym e) both.0, both.1)
+
+sign_less : (r : ℤ × ℤ) → pos 0 <ℤ r.1 → is_less (sign_of r) ≡ ltb_ℤ r.0 (pos 0)
+sign_less r pr = ap is_less (sign_meaning r pr) ∙ less_meaning r.0 (pos 0)
+
+-- Toward zero: below as floor for n ≥ 0, above as ceil for n < 0.
+pub trunc_meaning : (r : ℤ × ℤ) → pos 0 <ℤ r.1
+    → ((trunc r).1 ≡ pos 1)
+      × (ltb_ℤ r.0 (pos 0) ≡ false → Floors r (trunc r).0)
+      × (ltb_ℤ r.0 (pos 0) ≡ true → Ceils r (trunc r).0)
+trunc_meaning r pr =
+    let (split, up, down) = trunc_parts r.0 r.1 pr in
+    let X = (r.0 /ℤ r.1) *ℤ r.1 in
+    (refl,
+      λ u. let (lo, hi) = up u in floors_of r (r.0 /ℤ r.1) (lin_floor_pos r.0 r.1 X (r.0 %ℤ r.1) split lo hi),
+      λ v. let (lo, hi) = down v in ceils_of r (r.0 /ℤ r.1) (lin_ceil_neg r.0 r.1 X (r.0 %ℤ r.1) split lo hi))
+
+-- floor r is the integer q with q * d ≤ n < (q + 1) * d.
+pub floor_meaning : (r : ℤ × ℤ) → pos 0 <ℤ r.1 → ((floor r).1 ≡ pos 1) × Floors r (floor r).0
+floor_meaning r pr = by (ltb_ℤ r.0 (pos 0)) refl
+  where
+    by : (t : Bool) → ltb_ℤ r.0 (pos 0) ≡ t → ((floor r).1 ≡ pos 1) × Floors r (floor r).0
+    by true down =
+      let s = sign_less r pr ∙ down in
+      let m = r.0 -ℤ r.1 +ℤ pos 1 in
+      let (split, _, neg) = trunc_parts m r.1 pr in
+      let m_down : ltb_ℤ m (pos 0) ≡ true = grind (integers, down, pr) in
+      let (lo, hi) = neg m_down in
+      let q = m /ℤ r.1 in
+      rw s (refl, floors_of r q (lin_floor_neg r.0 r.1 (q *ℤ r.1) (m %ℤ r.1) split lo hi))
+    by false up =
+      let s = sign_less r pr ∙ up in
+      let (_, at_up, _) = trunc_meaning r pr in
+      rw s (refl, at_up up)
+
+-- ceil r is the integer q with (q - 1) * d < n ≤ q * d.
+pub ceil_meaning : (r : ℤ × ℤ) → pos 0 <ℤ r.1 → ((ceil r).1 ≡ pos 1) × Ceils r (ceil r).0
+ceil_meaning r pr = by (ltb_ℤ r.0 (pos 0)) refl
+  where
+    by : (t : Bool) → ltb_ℤ r.0 (pos 0) ≡ t → ((ceil r).1 ≡ pos 1) × Ceils r (ceil r).0
+    by true down =
+      let s = sign_less r pr ∙ down in
+      let (_, _, at_down) = trunc_meaning r pr in
+      rw s (refl, at_down down)
+    by false up =
+      let s = sign_less r pr ∙ up in
+      let m = r.0 +ℤ r.1 -ℤ pos 1 in
+      let (split, pos_, _) = trunc_parts m r.1 pr in
+      let m_up : ltb_ℤ m (pos 0) ≡ false = grind (integers, up, pr) in
+      let (lo, hi) = pos_ m_up in
+      let q = m /ℤ r.1 in
+      rw s (refl, ceils_of r q (lin_ceil_pos r.0 r.1 (q *ℤ r.1) (m %ℤ r.1) split lo hi))
+
+-- A ratio in lowest terms that equals n / 1 is n / 1.
+pub whole_lowest : (x : ℤ × ℤ) (n : ℤ) → Lowest x → Same x n (pos 1) → x ≡ (n, pos 1)
+whole_lowest x n low same =
+    let (px, gx) = low in
+    let m = magnitude x.1 in
+    let e : x.0 ≡ n *ℤ x.1 = sym (*ℤ-one x.0) ∙ same in
+    let pp = positive_part-mul n x.1 in
+    let np = negative_part-mul n x.1 in
+    let size : magnitude x.0 ≡ magnitude n * m = grind (integers, e, pp, np, px) in
+    let d1 : m ∣ magnitude x.0 = subst (λ it. m ∣ it) (sym size) (dvd-mul_left m (magnitude n)) in
+    let d2 : m ∣ 1 = subst (λ it. m ∣ it) gx (dvd-gcd m (magnitude x.0) m d1 (dvd_refl m)) in
+    let one : m ≡ 1 = (dvd-one {n = m}).0 d2 in
+    let p1 : x.1 ≡ pos 1 = grind (integers, one, px) in
+    let p0 : x.0 ≡ n = e ∙ ap (λ it. n *ℤ it) p1 ∙ *ℤ-one n in
+    λ i. (p0 i, p1 i)
+
+-- One more and one less of an integer.
+pub add_one : (q : ℤ) → add (q, pos 1) (pos 1, pos 1) ≡ (q +ℤ pos 1, pos 1)
+add_one q =
+    let one : pos 0 <ℤ pos 1 = grind integers in
+    let (low, same) = add_meaning (q, pos 1) (pos 1, pos 1) one one in
+    let moved = same_move (add (q, pos 1) (pos 1, pos 1)) (q *ℤ pos 1 +ℤ pos 1 *ℤ pos 1) (pos 1 *ℤ pos 1)
+      (q +ℤ pos 1) (pos 1) same (simp ring) (λ z. absurd (grind (integers, z))) in
+    whole_lowest (add (q, pos 1) (pos 1, pos 1)) (q +ℤ pos 1) low moved
+
+pub sub_one : (q : ℤ) → sub (q, pos 1) (pos 1, pos 1) ≡ (q -ℤ pos 1, pos 1)
+sub_one q =
+    let one : pos 0 <ℤ pos 1 = grind integers in
+    let (low, same) = sub_meaning (q, pos 1) (pos 1, pos 1) one one in
+    let moved = same_move (sub (q, pos 1) (pos 1, pos 1)) (q *ℤ pos 1 -ℤ pos 1 *ℤ pos 1) (pos 1 *ℤ pos 1)
+      (q -ℤ pos 1) (pos 1) same (simp ring) (λ z. absurd (grind (integers, z))) in
+    whole_lowest (sub (q, pos 1) (pos 1, pos 1)) (q -ℤ pos 1) low moved
+
+-- The crate's test for at least a half.
+pub half_meaning : (u : ℤ × ℤ) → pos 0 <ℤ u.1 → half_or_more u ≡ not (ltb_ℤ (pos 2 *ℤ u.0) u.1)
+half_meaning u pu =
+    let split = split_is u.1 (pos 2) in
+    let lp = mod-lt (positive_part u.1) {m = 2} (omega) in
+    let ln = mod-lt (negative_part u.1) {m = 2} (omega) in
+    by (even u.1) refl split lp ln
+  where
+    by : (t : Bool) → even u.1 ≡ t → u.1 ≡ pos 2 *ℤ (u.1 /ℤ pos 2) +ℤ u.1 %ℤ pos 2
+      → positive_part u.1 % 2 < 2 → negative_part u.1 % 2 < 2
+      → half_or_more u ≡ not (ltb_ℤ (pos 2 *ℤ u.0) u.1)
+    by true ev split lp ln = rw ev (grind (integers, ev, split, lp, ln, pu))
+    by false ev split lp ln = rw ev (grind (integers, ev, split, lp, ln, pu))
+
+abbrev absolute : ℤ → ℤ
+absolute x = cond (ltb_ℤ x (pos 0)) (neg_ℤ x) x
+
+-- What is left after the integer part, made positive, compared with a half.
+unsigned_meaning : (r : ℤ × ℤ) → pos 0 <ℤ r.1
+    → half_or_more (unsigned_fract r) ≡ not (ltb_ℤ (pos 2 *ℤ absolute (r.0 %ℤ r.1)) r.1)
+unsigned_meaning r pr =
+    let rem = r.0 %ℤ r.1 in
+    let s : is_less (sign_of (fract r)) ≡ ltb_ℤ rem (pos 0) = sign_less (rem, r.1) pr in
+    by (ltb_ℤ rem (pos 0)) refl s
+  where
+    chain : (u : ℤ × ℤ) (A : ℤ) → pos 0 <ℤ u.1 → u.0 *ℤ r.1 ≡ A *ℤ u.1
+      → half_or_more u ≡ not (ltb_ℤ (pos 2 *ℤ A) r.1)
+    chain u A pu same =
+      let e1 : (pos 2 *ℤ u.0) *ℤ r.1 ≡ (pos 2 *ℤ A) *ℤ u.1 = *ℤ_assoc (pos 2) u.0 r.1 ∙ ap (λ it. pos 2 *ℤ it) same ∙ sym (*ℤ_assoc (pos 2) A u.1) in
+      let e2 : u.1 *ℤ r.1 ≡ r.1 *ℤ u.1 = *ℤ_comm u.1 r.1 in
+      let step : ltb_ℤ (pos 2 *ℤ u.0) u.1 ≡ ltb_ℤ (pos 2 *ℤ A) r.1 =
+        sym (ltb_scale_ℤ (pos 2 *ℤ u.0) u.1 r.1 pr) ∙ (λ i. ltb_ℤ (e1 i) (e2 i)) ∙ ltb_scale_ℤ (pos 2 *ℤ A) r.1 u.1 pu in
+      half_meaning u pu ∙ ap not step
+    by : (t : Bool) → ltb_ℤ (r.0 %ℤ r.1) (pos 0) ≡ t → is_less (sign_of (fract r)) ≡ ltb_ℤ (r.0 %ℤ r.1) (pos 0)
+      → half_or_more (unsigned_fract r) ≡ not (ltb_ℤ (pos 2 *ℤ absolute (r.0 %ℤ r.1)) r.1)
+    by true down s =
+      let rem = r.0 %ℤ r.1 in
+      let one : pos 0 <ℤ pos 1 = grind integers in
+      let u = sub (pos 0, pos 1) (rem, r.1) in
+      let (low, same) = sub_meaning (pos 0, pos 1) (rem, r.1) one pr in
+      let same' : u.0 *ℤ r.1 ≡ neg_ℤ rem *ℤ u.1 = ap (λ it. u.0 *ℤ it) (sym (one-*ℤ r.1)) ∙ same ∙ simp ring in
+      rw (s, down) (chain u (neg_ℤ rem) low.0 same')
+    by false up s =
+      rw (s, up) (chain (r.0 %ℤ r.1, r.1) (r.0 %ℤ r.1) pr refl)
+
+abbrev Rounds : ℤ → ℤ → ℤ → Type 0
+Rounds n d Y =
+    (ltb_ℤ n (pos 0) ≡ false → (pos 2 *ℤ Y -ℤ d ≤ℤ pos 2 *ℤ n) × (pos 2 *ℤ n <ℤ pos 2 *ℤ Y +ℤ d))
+    × (ltb_ℤ n (pos 0) ≡ true → (pos 2 *ℤ Y -ℤ d <ℤ pos 2 *ℤ n) × (pos 2 *ℤ n ≤ℤ pos 2 *ℤ Y +ℤ d))
+
+-- round r is the nearest integer q, halves away from 0: for n ≥ 0, (2q - 1) d ≤ 2n < (2q + 1) d, and for n < 0,
+-- (2q - 1) d < 2n ≤ (2q + 1) d.
+abbrev pub Nearest : ℤ × ℤ → ℤ → Type 0
+Nearest r q =
+    (ltb_ℤ r.0 (pos 0) ≡ false
+      → ((pos 2 *ℤ q -ℤ pos 1) *ℤ r.1 ≤ℤ pos 2 *ℤ r.0) × (pos 2 *ℤ r.0 <ℤ (pos 2 *ℤ q +ℤ pos 1) *ℤ r.1))
+    × (ltb_ℤ r.0 (pos 0) ≡ true
+      → ((pos 2 *ℤ q -ℤ pos 1) *ℤ r.1 <ℤ pos 2 *ℤ r.0) × (pos 2 *ℤ r.0 ≤ℤ (pos 2 *ℤ q +ℤ pos 1) *ℤ r.1))
+
+nearest_of : (r : ℤ × ℤ) (q : ℤ) → Rounds r.0 r.1 (q *ℤ r.1) → Nearest r q
+nearest_of r q both =
+    let lo : (pos 2 *ℤ q -ℤ pos 1) *ℤ r.1 ≡ pos 2 *ℤ (q *ℤ r.1) -ℤ r.1 = simp ring in
+    let hi : (pos 2 *ℤ q +ℤ pos 1) *ℤ r.1 ≡ pos 2 *ℤ (q *ℤ r.1) +ℤ r.1 = simp ring in
+    (λ u. let (a, b) = both.0 u in
+       (subst (λ it. it ≤ℤ pos 2 *ℤ r.0) (sym lo) a, subst (λ it. pos 2 *ℤ r.0 <ℤ it) (sym hi) b),
+     λ v. let (a, b) = both.1 v in
+       (subst (λ it. it <ℤ pos 2 *ℤ r.0) (sym lo) a, subst (λ it. pos 2 *ℤ r.0 ≤ℤ it) (sym hi) b))
+
+abbrev Rest : ℤ → ℤ → ℤ → ℤ → Type 0
+Rest n d X rem =
+    (n ≡ X +ℤ rem)
+    × (ltb_ℤ n (pos 0) ≡ false → (pos 0 ≤ℤ rem) × (rem <ℤ d))
+    × (ltb_ℤ n (pos 0) ≡ true → (neg_ℤ d <ℤ rem) × (rem ≤ℤ pos 0))
+
+lin_keep : (n d X rem : ℤ) → Rest n d X rem → ltb_ℤ (pos 2 *ℤ absolute rem) d ≡ true → Rounds n d X
+lin_keep n d X rem (e, up, down) small =
+    (λ u. let (a, b) = up u in (grind (integers, e, a, b, small, u), grind (integers, e, a, b, small, u)),
+     λ v. let (a, b) = down v in (grind (integers, e, a, b, small, v), grind (integers, e, a, b, small, v)))
+
+lin_up : (n d X rem : ℤ) → Rest n d X rem → ltb_ℤ (pos 2 *ℤ absolute rem) d ≡ false → ltb_ℤ n (pos 0) ≡ false
+    → Rounds n d (X +ℤ d)
+lin_up n d X rem (e, up, down) big u =
+    let (a, b) = up u in
+    (λ _. (grind (integers, e, a, b, big, u), grind (integers, e, a, b, big, u)), λ v. absurd (grind (u, v)))
+
+lin_down : (n d X rem : ℤ) → Rest n d X rem → ltb_ℤ (pos 2 *ℤ absolute rem) d ≡ false → ltb_ℤ n (pos 0) ≡ true
+    → Rounds n d (X -ℤ d)
+lin_down n d X rem (e, up, down) big v =
+    let (a, b) = down v in
+    (λ u. absurd (grind (u, v)), λ _. (grind (integers, e, a, b, big, v), grind (integers, e, a, b, big, v)))
+
+pub round_meaning : (r : ℤ × ℤ) → pos 0 <ℤ r.1 → ((round r).1 ≡ pos 1) × Nearest r (round r).0
+round_meaning r pr =
+    let Q = r.0 /ℤ r.1 in
+    let rem = r.0 %ℤ r.1 in
+    let (split, up, down) = trunc_parts r.0 r.1 pr in
+    let rest : Rest r.0 r.1 (Q *ℤ r.1) rem = (split, up, down) in
+    let h = unsigned_meaning r pr in
+    let s = sign_less r pr in
+    by (ltb_ℤ (pos 2 *ℤ absolute rem) r.1) (ltb_ℤ r.0 (pos 0)) refl refl h s rest
+  where
+    by : (t w : Bool) → ltb_ℤ (pos 2 *ℤ absolute (r.0 %ℤ r.1)) r.1 ≡ t → ltb_ℤ r.0 (pos 0) ≡ w
+      → half_or_more (unsigned_fract r) ≡ not (ltb_ℤ (pos 2 *ℤ absolute (r.0 %ℤ r.1)) r.1)
+      → is_less (sign_of r) ≡ ltb_ℤ r.0 (pos 0)
+      → Rest r.0 r.1 ((r.0 /ℤ r.1) *ℤ r.1) (r.0 %ℤ r.1)
+      → ((round r).1 ≡ pos 1) × Nearest r (round r).0
+    by true w small sign h s rest =
+      rw (h, small) (refl, nearest_of r (r.0 /ℤ r.1) (lin_keep r.0 r.1 ((r.0 /ℤ r.1) *ℤ r.1) (r.0 %ℤ r.1) rest small))
+    by false false big sign h s rest =
+      let Q = r.0 /ℤ r.1 in
+      let e : (Q +ℤ pos 1) *ℤ r.1 ≡ Q *ℤ r.1 +ℤ r.1 = simp ring in
+      let lin = subst (λ it. Rounds r.0 r.1 it) (sym e) (lin_up r.0 r.1 (Q *ℤ r.1) (r.0 %ℤ r.1) rest big sign) in
+      rw (h, big, s ∙ sign, add_one Q) (refl, nearest_of r (Q +ℤ pos 1) lin)
+    by false true big sign h s rest =
+      let Q = r.0 /ℤ r.1 in
+      let e : (Q -ℤ pos 1) *ℤ r.1 ≡ Q *ℤ r.1 -ℤ r.1 = simp ring in
+      let lin = subst (λ it. Rounds r.0 r.1 it) (sym e) (lin_down r.0 r.1 (Q *ℤ r.1) (r.0 %ℤ r.1) rest big sign) in
+      rw (h, big, s ∙ sign, sub_one Q) (refl, nearest_of r (Q -ℤ pos 1) lin)
+
+-- ---- A total order
+
+ltb_trans : (x y z : ℤ) → ltb_ℤ x y ≡ true → ltb_ℤ y z ≡ true → ltb_ℤ x z ≡ true
+ltb_trans x y z p q = grind (integers, p, q)
+
+pub cross_trans : (a b c : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → pos 0 <ℤ c.1
+    → ltb_ℤ (a.0 *ℤ b.1) (b.0 *ℤ a.1) ≡ true → ltb_ℤ (b.0 *ℤ c.1) (c.0 *ℤ b.1) ≡ true
+    → ltb_ℤ (a.0 *ℤ c.1) (c.0 *ℤ a.1) ≡ true
+cross_trans a b c pa pb pc ab bc =
+    let s1 = ltb_scale_ℤ (a.0 *ℤ b.1) (b.0 *ℤ a.1) c.1 pc ∙ ab in
+    let s2 = ltb_scale_ℤ (b.0 *ℤ c.1) (c.0 *ℤ b.1) a.1 pa ∙ bc in
+    let mid : (b.0 *ℤ a.1) *ℤ c.1 ≡ (b.0 *ℤ c.1) *ℤ a.1 = simp ring in
+    let both = ltb_trans ((a.0 *ℤ b.1) *ℤ c.1) ((b.0 *ℤ c.1) *ℤ a.1) ((c.0 *ℤ b.1) *ℤ a.1)
+      (subst (λ it. ltb_ℤ ((a.0 *ℤ b.1) *ℤ c.1) it ≡ true) mid s1) s2 in
+    let l : (a.0 *ℤ b.1) *ℤ c.1 ≡ (a.0 *ℤ c.1) *ℤ b.1 = simp ring in
+    let r : (c.0 *ℤ b.1) *ℤ a.1 ≡ (c.0 *ℤ a.1) *ℤ b.1 = simp ring in
+    sym (ltb_scale_ℤ (a.0 *ℤ c.1) (c.0 *ℤ a.1) b.1 pb) ∙ sym (λ i. ltb_ℤ (l i) (r i)) ∙ both
+
+-- `<` on ratios with positive denominators is transitive; with `cmp_flip` and `cmp_equal` this makes `cmp` a total
+-- order whose Equal is the crate's `==`.
+pub cmp_less_trans : (a b c : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → pos 0 <ℤ c.1
+    → is_less (cmp (steps a b) a b) ≡ true → is_less (cmp (steps b c) b c) ≡ true → is_less (cmp (steps a c) a c) ≡ true
+cmp_less_trans a b c pa pb pc ab bc =
+    cmp_less a c pa pc ∙ cross_trans a b c pa pb pc (sym (cmp_less a b pa pb) ∙ ab) (sym (cmp_less b c pb pc) ∙ bc)

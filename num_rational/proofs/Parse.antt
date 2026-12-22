@@ -1,0 +1,324 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- `from_str`: the loop stops at the first `/`, or at the end; each answer is a lemma of specs/Lemmas/Parse.antt.
+from RattleGenerated.Prelude use ThisTarget
+mod Parse {𝓁} ⦃this_target : ThisTarget⦄ where
+
+use Rattle.num_rational.crate.needs {𝓁} as needs
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Text.Str use after_ascii, test_in
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.num_rational.specs use NoSlash, ParsesRatio
+from Rattle.num_rational.specs.Lemmas.Parse use
+    left_not_zero, not_zero_says, ok_says, parse_left_err, parse_ok, parse_right_err, parse_whole_err, parse_whole_ok,
+    parse_zero, right_not_zero, whole_not_zero, zero_found, zero_says
+from Rattle.core.specs.Numbers.Decimal use ParsesInteger
+from RattleGenerated.Prelude use Ok, Some, inl, inr, ◌⊎◌
+from native.List use drop, get_elem?, length, take
+from std.List use List
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- Where the loop stopped, if not at the end: at a `/`.
+found_slash : (text bytes : List ℕ) (i len len' : ℕ) → bytes ≡ text → i ≤ length text → len ≡ length bytes
+    → len' ≡ length bytes → ¬ (i ≡ len') → ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (len ≤ i)
+    → get_elem? text i ≡ Some 47
+found_slash text bytes i len len' same within l l' apart (inl (v, at, is)) =
+    subst (λ it. get_elem? it i ≡ Some 47) same (at ∙ ap Some is)
+found_slash text bytes i len len' same within l l' apart (inr past) =
+    absurd (apart (grind only (same, within, l, l', past)))
+
+later : (text : List ℕ) (i : ℕ) → drop (i + 1) text ≡ drop (suc i) text
+later text i = let e : i + 1 ≡ suc i = omega in ap (λ k. drop k text) e
+
+-- ---- i64
+
+pub impl-std-str-FromStr-for-Ratio-i64-from_str-returns-then-i!-len :
+    needs.impl-std-str-FromStr-for-Ratio-i64-from_str-returns-then-i!-len-goal
+impl-std-str-FromStr-for-Ratio-i64-from_str-returns-then-i!-len known =
+    let text = known.args.text!.now in
+    let (same, within, ns) = known.find!.invariant in
+    let whole : NoSlash text (length text) =
+      subst (λ k. NoSlash text k)
+        (known.if-i!-len.is ∙ known.len-2.ensures.value ∙ ap length (known.as_bytes-bytes!.ensures.same)) ns in
+    elim known.match-parse.branch [
+      inl way ↦
+        (subst (λ it. ParsesRatio 9223372036854775807 text it)
+          (sym (way.value-is ∙ ap Ok way.from_integer.ensures.value))
+          (parse_whole_ok 9223372036854775807 text way.in-Ok.field-0 known.parse.result whole known.parse.ensures.value way.in-Ok.is),
+         ok_says _ 9223372036854775807 text _ _ way.value-is)
+    | inr way ↦
+        (subst (λ it. ParsesRatio 9223372036854775807 text it) (sym way.value-is)
+          (parse_whole_err 9223372036854775807 text known.parse.result way.in-Err.field-0 _ whole known.parse.ensures.value way.in-Err.is),
+         not_zero_says _ 9223372036854775807 text _ _ way.value-is refl (whole_not_zero 9223372036854775807 text whole))
+    ]
+
+pub impl-std-str-FromStr-for-Ratio-i64-from_str-split_at-right!-allowed : needs.impl-std-str-FromStr-for-Ratio-i64-from_str-split_at-right!-allowed-goal
+impl-std-str-FromStr-for-Ratio-i64-from_str-split_at-right!-allowed known bad =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let e : suc i ≡ i + 1 = omega in
+    absurd (bad (subst (λ k. IsBoundary text k) e (after_ascii text i 47 (test_in known.as_bytes-bytes!.ensures.is_utf8) found omega)))
+
+pub impl-std-str-FromStr-for-Ratio-i64-from_str-returns-in-Err : needs.impl-std-str-FromStr-for-Ratio-i64-from_str-returns-in-Err-goal
+impl-std-str-FromStr-for-Ratio-i64-from_str-returns-in-Err known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 9223372036854775807 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    (parse_left_err 9223372036854775807 text i found ns known.parse-2.result known.in-Err-parse.field-0 _ pl known.in-Err-parse.is,
+     not_zero_says _ 9223372036854775807 text _ _ refl refl
+       (left_not_zero 9223372036854775807 text i found ns known.parse-2.result known.in-Err-parse.field-0 pl known.in-Err-parse.is))
+
+pub impl-std-str-FromStr-for-Ratio-i64-from_str-returns-in-Err-2 : needs.impl-std-str-FromStr-for-Ratio-i64-from_str-returns-in-Err-2-goal
+impl-std-str-FromStr-for-Ratio-i64-from_str-returns-in-Err-2 known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 9223372036854775807 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 9223372036854775807 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (parse_right_err 9223372036854775807 text i found ns known.parse-3.result known.in-Err-parse-2.field-0 _ pr known.in-Err-parse-2.is,
+     not_zero_says _ 9223372036854775807 text _ _ refl refl
+       (right_not_zero 9223372036854775807 text i found ns known.parse-3.result known.in-Err-parse-2.field-0 pr known.in-Err-parse-2.is))
+
+pub impl-std-str-FromStr-for-Ratio-i64-from_str-returns-then-d!-eq0 : needs.impl-std-str-FromStr-for-Ratio-i64-from_str-returns-then-d!-eq0-goal
+impl-std-str-FromStr-for-Ratio-i64-from_str-returns-then-d!-eq0 known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 9223372036854775807 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 9223372036854775807 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (parse_zero 9223372036854775807 text i found ns known.parse-3.result _ pr (known.in-Ok-parse-2.is ∙ ap Ok known.if-d!-eq0.is),
+     zero_says _ 9223372036854775807 text _ _ refl refl
+       (zero_found 9223372036854775807 text i found ns known.parse-2.result known.parse-3.result known.in-Ok-parse.field-0 pl
+         known.in-Ok-parse.is pr (known.in-Ok-parse-2.is ∙ ap Ok known.if-d!-eq0.is)))
+
+pub impl-std-str-FromStr-for-Ratio-i64-from_str-new-allowed : needs.impl-std-str-FromStr-for-Ratio-i64-from_str-new-allowed-goal
+impl-std-str-FromStr-for-Ratio-i64-from_str-new-allowed known bad =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 9223372036854775807 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 9223372036854775807 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (i, known.in-Ok-parse.field-0, known.in-Ok-parse-2.field-0, found, ns, (pl known.in-Ok-parse.field-0).0 known.in-Ok-parse.is,
+      (pr known.in-Ok-parse-2.field-0).0 known.in-Ok-parse-2.is, known.if-d!-eq0.is, bad)
+
+pub impl-std-str-FromStr-for-Ratio-i64-from_str-returns : needs.impl-std-str-FromStr-for-Ratio-i64-from_str-returns-goal
+impl-std-str-FromStr-for-Ratio-i64-from_str-returns known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 9223372036854775807 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 9223372036854775807 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 9223372036854775807 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (subst (λ it. ParsesRatio 9223372036854775807 text (Ok it)) (sym known.new.ensures.value)
+      (parse_ok 9223372036854775807 text i found ns known.parse-2.result known.parse-3.result known.in-Ok-parse.field-0 known.in-Ok-parse-2.field-0
+        pl known.in-Ok-parse.is pr known.in-Ok-parse-2.is known.if-d!-eq0.is),
+     ok_says _ 9223372036854775807 text _ _ refl)
+
+-- ---- i32
+
+pub impl-std-str-FromStr-for-Ratio-i32-from_str-returns-then-i!-len :
+    needs.impl-std-str-FromStr-for-Ratio-i32-from_str-returns-then-i!-len-goal
+impl-std-str-FromStr-for-Ratio-i32-from_str-returns-then-i!-len known =
+    let text = known.args.text!.now in
+    let (same, within, ns) = known.find!.invariant in
+    let whole : NoSlash text (length text) =
+      subst (λ k. NoSlash text k)
+        (known.if-i!-len.is ∙ known.len-2.ensures.value ∙ ap length (known.as_bytes-bytes!.ensures.same)) ns in
+    elim known.match-parse.branch [
+      inl way ↦
+        (subst (λ it. ParsesRatio 2147483647 text it)
+          (sym (way.value-is ∙ ap Ok way.from_integer.ensures.value))
+          (parse_whole_ok 2147483647 text way.in-Ok.field-0 known.parse.result whole known.parse.ensures.value way.in-Ok.is),
+         ok_says _ 2147483647 text _ _ way.value-is)
+    | inr way ↦
+        (subst (λ it. ParsesRatio 2147483647 text it) (sym way.value-is)
+          (parse_whole_err 2147483647 text known.parse.result way.in-Err.field-0 _ whole known.parse.ensures.value way.in-Err.is),
+         not_zero_says _ 2147483647 text _ _ way.value-is refl (whole_not_zero 2147483647 text whole))
+    ]
+
+pub impl-std-str-FromStr-for-Ratio-i32-from_str-split_at-right!-allowed : needs.impl-std-str-FromStr-for-Ratio-i32-from_str-split_at-right!-allowed-goal
+impl-std-str-FromStr-for-Ratio-i32-from_str-split_at-right!-allowed known bad =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let e : suc i ≡ i + 1 = omega in
+    absurd (bad (subst (λ k. IsBoundary text k) e (after_ascii text i 47 (test_in known.as_bytes-bytes!.ensures.is_utf8) found omega)))
+
+pub impl-std-str-FromStr-for-Ratio-i32-from_str-returns-in-Err : needs.impl-std-str-FromStr-for-Ratio-i32-from_str-returns-in-Err-goal
+impl-std-str-FromStr-for-Ratio-i32-from_str-returns-in-Err known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 2147483647 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    (parse_left_err 2147483647 text i found ns known.parse-2.result known.in-Err-parse.field-0 _ pl known.in-Err-parse.is,
+     not_zero_says _ 2147483647 text _ _ refl refl
+       (left_not_zero 2147483647 text i found ns known.parse-2.result known.in-Err-parse.field-0 pl known.in-Err-parse.is))
+
+pub impl-std-str-FromStr-for-Ratio-i32-from_str-returns-in-Err-2 : needs.impl-std-str-FromStr-for-Ratio-i32-from_str-returns-in-Err-2-goal
+impl-std-str-FromStr-for-Ratio-i32-from_str-returns-in-Err-2 known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 2147483647 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 2147483647 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (parse_right_err 2147483647 text i found ns known.parse-3.result known.in-Err-parse-2.field-0 _ pr known.in-Err-parse-2.is,
+     not_zero_says _ 2147483647 text _ _ refl refl
+       (right_not_zero 2147483647 text i found ns known.parse-3.result known.in-Err-parse-2.field-0 pr known.in-Err-parse-2.is))
+
+pub impl-std-str-FromStr-for-Ratio-i32-from_str-returns-then-d!-eq0 : needs.impl-std-str-FromStr-for-Ratio-i32-from_str-returns-then-d!-eq0-goal
+impl-std-str-FromStr-for-Ratio-i32-from_str-returns-then-d!-eq0 known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 2147483647 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 2147483647 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (parse_zero 2147483647 text i found ns known.parse-3.result _ pr (known.in-Ok-parse-2.is ∙ ap Ok known.if-d!-eq0.is),
+     zero_says _ 2147483647 text _ _ refl refl
+       (zero_found 2147483647 text i found ns known.parse-2.result known.parse-3.result known.in-Ok-parse.field-0 pl
+         known.in-Ok-parse.is pr (known.in-Ok-parse-2.is ∙ ap Ok known.if-d!-eq0.is)))
+
+pub impl-std-str-FromStr-for-Ratio-i32-from_str-new-allowed : needs.impl-std-str-FromStr-for-Ratio-i32-from_str-new-allowed-goal
+impl-std-str-FromStr-for-Ratio-i32-from_str-new-allowed known bad =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 2147483647 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 2147483647 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (i, known.in-Ok-parse.field-0, known.in-Ok-parse-2.field-0, found, ns, (pl known.in-Ok-parse.field-0).0 known.in-Ok-parse.is,
+      (pr known.in-Ok-parse-2.field-0).0 known.in-Ok-parse-2.is, known.if-d!-eq0.is, bad)
+
+pub impl-std-str-FromStr-for-Ratio-i32-from_str-returns : needs.impl-std-str-FromStr-for-Ratio-i32-from_str-returns-goal
+impl-std-str-FromStr-for-Ratio-i32-from_str-returns known =
+    let text = known.args.text!.now in
+    let bytes = known.as_bytes-bytes!.result.now in
+    let (same, within, ns) = known.find!.invariant in
+    let i = known.find!.i! in
+    let sum : ((v : ℕ) × (get_elem? bytes i ≡ Some v) × (v ≡ 47)) ⊎ (known.len.result ≤ i) =
+      elim known.after-find!.branch [
+        inl way ↦ inl (way.element-bytes!.value, way.element-bytes!.is, way.if-bytes!-eq47.is)
+      | inr way ↦ inr way.find!-test.is
+      ] in
+    let found = found_slash text bytes i known.len.result known.len-2.result same within known.len.ensures.value
+      known.len-2.ensures.value known.if-i!-len.is sum in
+    let pl : ParsesInteger 2147483647 (take i text) known.parse-2.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-2.result) known.split_at-left!.ensures.front known.parse-2.ensures.value in
+    let pr : ParsesInteger 2147483647 (drop (suc i) text) known.parse-3.result =
+      subst (λ t. ParsesInteger 2147483647 t known.parse-3.result) (known.split_at-right!.ensures.rest ∙ later text i)
+        known.parse-3.ensures.value in
+    (subst (λ it. ParsesRatio 2147483647 text (Ok it)) (sym known.new.ensures.value)
+      (parse_ok 2147483647 text i found ns known.parse-2.result known.parse-3.result known.in-Ok-parse.field-0 known.in-Ok-parse-2.field-0
+        pl known.in-Ok-parse.is pr known.in-Ok-parse-2.is known.if-d!-eq0.is),
+     ok_says _ 2147483647 text _ _ refl)

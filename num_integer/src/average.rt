@@ -1,0 +1,70 @@
+// Copyright 2026 The num-integer-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The average of two integers, rounded down or up, without overflow.
+
+use crate::Integer;
+use num_traits::Integral;
+
+/// The average of two integers.
+pub trait Average: Integer {
+    /// `(self + other) / 2`, rounded up.
+    fn average_ceil(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result
+              ≡ specs.div_ceil (Self-Integral.int self.now +ℤ Self-Integral.int other.now) (pos 2)
+        };
+
+    /// `(self + other) / 2`, rounded down.
+    fn average_floor(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result
+              ≡ specs.div_floor (Self-Integral.int self.now +ℤ Self-Integral.int other.now) (pos 2)
+        };
+}
+
+/// The average of `x` and `y`, rounded down.
+#[inline]
+pub fn average_floor<T: Average>(x: T, y: T) -> T
+    ensures { T-Integral.int result ≡ specs.div_floor (T-Integral.int x +ℤ T-Integral.int y) (pos 2) }
+{
+    x.average_floor(&y)
+}
+
+/// The average of `x` and `y`, rounded up.
+#[inline]
+pub fn average_ceil<T: Average>(x: T, y: T) -> T
+    ensures { T-Integral.int result ≡ specs.div_ceil (T-Integral.int x +ℤ T-Integral.int y) (pos 2) }
+{
+    x.average_ceil(&y)
+}
+
+// Half of each, rounded down, and then 1 if both or either had a half left over. `>> 1` rounds down, also below 0.
+macro_rules! averages {
+    ($($T:ident;)*) => {$(
+        impl Average for $T {
+            #[inline]
+            fn average_ceil(&self, other: &$T) -> $T
+                panics_only_if { ⊥ }
+            {
+                let a = *self >> 1;
+                let b = *other >> 1;
+                if *self != a + a || *other != b + b { a + b + 1 } else { a + b }
+            }
+
+            #[inline]
+            fn average_floor(&self, other: &$T) -> $T
+                panics_only_if { ⊥ }
+            {
+                let a = *self >> 1;
+                let b = *other >> 1;
+                if *self != a + a && *other != b + b { a + b + 1 } else { a + b }
+            }
+        }
+    )*};
+}
+
+averages! {
+    u8; u16; u32; u64; u128; usize;
+    i8; i16; i32; i64; i128; isize;
+}

@@ -1,0 +1,23 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The answers to the goals that the default tactic leaves.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Answers
+pub mod Roots
+pub mod Gcd
+
+pub from Rattle.num_integer.crate.proofs.Answers use *
+pub from Rattle.num_integer.crate.proofs.Roots use *
+pub from Rattle.num_integer.crate.proofs.Gcd use *
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Numbers.Integers.Signed use signed
+
+from Rattle.num_integer.specs.Lemmas.Divisors use gcd_below, gcd_more, gcd_positive, lcm_is, lcm_mul
+from Rattle.num_integer.specs.Lemmas.Floors use ceil_is, floor_is, mod_floor_is
+from Rattle.num_integer.specs.Lemmas.Powers use le_power, root_below, root_small
+
+pub ruleset default_tactic = (auto, signed, gcd_below, gcd_positive, lcm_mul, root_below)

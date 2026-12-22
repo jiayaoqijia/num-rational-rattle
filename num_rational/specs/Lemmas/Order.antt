@@ -1,0 +1,55 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- A step of `cmp`: what is left after the integer parts is smaller than the denominator.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Nat use mod-lt
+from Rattle.num_integer.specs use div_floor, mod_floor
+from Rattle.num_integer.specs.Lemmas.Floors use lower, mod_floor_is
+from Rattle.num_rational.specs use CmpPanics, apply, cmp, reverse
+from RattleIntegers.Integer use
+    eqb_ℤ, ltb_ℤ, magnitude, neg_ℤ, negative, negative_part, negsuc, pos, positive_part, ℤ, ◌%ℤ◌, ◌+ℤ◌
+from RattleIntegers.Proofs.Integer use integers, negative_part-rem, positive_part-rem
+from std.Bool use Bool, cond, false, not, true
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub rem_smaller : (a b : ℤ) → ¬ (b ≡ pos 0) → magnitude (a %ℤ b) < magnitude b
+rem_smaller (pos m) b nonzero = let small = mod-lt m {m = magnitude b} (grind (integers, nonzero)) in grind (integers, small)
+rem_smaller (negsuc m) b nonzero =
+    let small = mod-lt (suc m) {m = magnitude b} (grind (integers, nonzero)) in grind (integers, small)
+
+pub mod_floor_smaller : (a b : ℤ) → ¬ (b ≡ pos 0) → magnitude (mod_floor a b) < magnitude b
+mod_floor_smaller a b nonzero =
+    let is = mod_floor_is a b nonzero in
+    let small = rem_smaller a b nonzero in
+    let part_p = positive_part-rem a b in
+    let part_n = negative_part-rem a b in
+    grind (integers, is, small, part_p, part_n)
+
+pub apply_reverse : (flip : Bool) (o : _) → apply flip (reverse o) ≡ apply (not flip) o
+apply_reverse true o = grind_qf
+apply_reverse false o = grind_qf
+
+pub cmp_step : (bits k : ℕ) (flip : Bool) (a b c d : ℤ) → magnitude b + magnitude d ≤ k
+    → ¬ (b ≡ d) → ¬ (a ≡ c) → ¬ (b ≡ pos 0) → ¬ (d ≡ pos 0)
+    → div_floor a b ≡ div_floor c d → ¬ (mod_floor a b ≡ pos 0) → ¬ (mod_floor c d ≡ pos 0)
+    → (j : ℕ) × (magnitude (mod_floor a b) + magnitude (mod_floor c d) ≤ j)
+      × (apply flip (cmp (suc k) (a, b) (c, d)) ≡ apply (not flip) (cmp (suc j) (b, mod_floor a b) (d, mod_floor c d)))
+      × (CmpPanics bits (suc j) (b, mod_floor a b) (d, mod_floor c d) → CmpPanics bits (suc k) (a, b) (c, d))
+cmp_step bits zero flip a b c d enough apart differ some_b some_d same rest_a rest_c =
+    absurd (grind (integers, enough, some_b))
+cmp_step bits (suc j) flip a b c d enough apart differ some_b some_d same rest_a rest_c =
+    let small_a = mod_floor_smaller a b some_b in
+    let small_c = mod_floor_smaller c d some_d in
+    let e_bd : eqb_ℤ b d ≡ false = grind (integers, apart) in
+    let e_ac : eqb_ℤ a c ≡ false = grind (integers, differ) in
+    let e_floor : eqb_ℤ (div_floor a b) (div_floor c d) ≡ true = grind (integers, same) in
+    let e_ra : eqb_ℤ (mod_floor a b) (pos 0) ≡ false = grind (integers, rest_a) in
+    let e_rc : eqb_ℤ (mod_floor c d) (pos 0) ≡ false = grind (integers, rest_c) in
+    let unfolds : cmp (suc (suc j)) (a, b) (c, d) ≡ reverse (cmp (suc j) (b, mod_floor a b) (d, mod_floor c d)) =
+      rw (e_bd, e_ac, e_floor, e_ra, e_rc) refl in
+    (j, omega only (enough, small_a, small_c),
+      ap (apply flip) unfolds ∙ apply_reverse flip (cmp (suc j) (b, mod_floor a b) (d, mod_floor c d)),
+      λ p. (e_bd, e_ac, inr (inr (e_floor, e_ra, e_rc, p))))

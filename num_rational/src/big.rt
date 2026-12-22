@@ -1,0 +1,319 @@
+// Copyright 2026 The num-rational-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `BigRational`: ratios of integers of any size. The same specs as the ratios of fixed width hold, and there is no
+//! overflow, so only a denominator of 0 panics.
+
+use std::cmp::Ordering;
+use std::fmt::{self, Display, Formatter, Write};
+
+use num_bigint::BigInt;
+
+use crate::Ratio;
+
+ghost { from RattleIntegers.Integer use eqb_ℤ, neg_ℤ };
+ghost { use Rattle.core.specs.Lemmas.Traits.Cmp as orders };
+ghost { use Rattle.core.specs.Lemmas.Traits.PartialCmp as partial_orders };
+ghost { use Rattle.core.specs.Traits.Cmp as order };
+ghost { from Rattle.num_rational.specs.Lemmas.Total use total_order };
+
+/// A ratio of `BigInt`.
+pub type BigRational = Ratio<BigInt>;
+
+impl Ratio<BigInt> {
+    /// The ratio of `numer` and `denom`, as they are.
+    pub fn new_raw(numer: BigInt, denom: BigInt) -> Ratio<BigInt>
+        ensures { result ≡ (numer, denom) }
+    {
+        Ratio { numer, denom }
+    }
+
+    /// The ratio of `numer` and `denom` in lowest terms. It panics if `denom` is 0.
+    pub fn new(numer: BigInt, denom: BigInt) -> Ratio<BigInt>
+        panics_only_if { denom ≡ pos 0 }
+        ensures { result ≡ specs.reduce numer denom }
+    {
+        if denom.is_zero() {
+            panic!("denominator == 0")
+        }
+        if numer.is_zero() {
+            return Ratio { numer: BigInt::zero(), denom: BigInt::one() };
+        }
+        if numer == denom {
+            return Ratio { numer: BigInt::one(), denom: BigInt::one() };
+        }
+        let g = numer.gcd(&denom);
+        let n = &numer / &g;
+        let d = &denom / &g;
+        if d.is_negative() {
+            Ratio { numer: -n, denom: -d }
+        } else {
+            Ratio { numer: n, denom: d }
+        }
+    }
+
+    /// The integer `t`, over 1.
+    pub fn from_integer(t: BigInt) -> Ratio<BigInt>
+        ensures { result ≡ (t, pos 1) }
+    {
+        Ratio { numer: t, denom: BigInt::one() }
+    }
+
+    /// The numerator.
+    pub fn numer(&self) -> &BigInt
+        ensures { result.now ≡ self.now.0 }
+    {
+        &self.numer
+    }
+
+    /// The denominator.
+    pub fn denom(&self) -> &BigInt
+        ensures { result.now ≡ self.now.1 }
+    {
+        &self.denom
+    }
+
+    /// 0, as 0/1.
+    pub fn zero() -> Ratio<BigInt>
+        ensures { result ≡ (pos 0, pos 1) }
+    {
+        Ratio { numer: BigInt::zero(), denom: BigInt::one() }
+    }
+
+    /// 1, as 1/1.
+    pub fn one() -> Ratio<BigInt>
+        ensures { result ≡ (pos 1, pos 1) }
+    {
+        Ratio { numer: BigInt::one(), denom: BigInt::one() }
+    }
+
+    /// Whether the numerator is 0.
+    pub fn is_zero(&self) -> bool
+        ensures { result ≡ eqb_ℤ self.now.0 (pos 0) }
+    {
+        self.numer.is_zero()
+    }
+
+    /// Whether the denominator is 1.
+    pub fn is_integer(&self) -> bool
+        ensures { result ≡ eqb_ℤ self.now.1 (pos 1) }
+    {
+        self.denom.is_one()
+    }
+
+    /// The numerator negated.
+    pub fn neg(&self) -> Ratio<BigInt>
+        ensures { result ≡ (neg_ℤ self.now.0, self.now.1) }
+    {
+        Ratio { numer: -self.numer.clone(), denom: self.denom.clone() }
+    }
+
+    /// The reciprocal, with the sign on the numerator. It panics if the ratio is 0.
+    pub fn recip(&self) -> Ratio<BigInt>
+        panics_only_if { self.now.0 ≡ pos 0 }
+        ensures { result ≡ specs.recip self.now }
+    {
+        if self.numer.is_zero() {
+            panic!("division by zero")
+        }
+        if self.numer.is_positive() {
+            return Ratio { numer: self.denom.clone(), denom: self.numer.clone() };
+        }
+        Ratio { numer: -self.denom.clone(), denom: -self.numer.clone() }
+    }
+
+    /// The sum, in lowest terms. It panics if a denominator is 0.
+    pub fn add(&self, rhs: &Ratio<BigInt>) -> Ratio<BigInt>
+        panics_only_if { specs.BigAddPanics self.now rhs.now }
+        ensures { result ≡ specs.add self.now rhs.now }
+    {
+        if self.denom == rhs.denom {
+            return Ratio::<BigInt>::new(&self.numer + &rhs.numer, rhs.denom.clone());
+        }
+        let lcm = self.denom.lcm(&rhs.denom);
+        let lhs = &self.numer * &(&lcm / &self.denom);
+        let right = &rhs.numer * &(&lcm / &rhs.denom);
+        Ratio::<BigInt>::new(&lhs + &right, lcm)
+    }
+
+    /// The difference, in lowest terms. It panics if a denominator is 0.
+    pub fn sub(&self, rhs: &Ratio<BigInt>) -> Ratio<BigInt>
+        panics_only_if { specs.BigAddPanics self.now rhs.now }
+        ensures { result ≡ specs.sub self.now rhs.now }
+    {
+        if self.denom == rhs.denom {
+            return Ratio::<BigInt>::new(&self.numer - &rhs.numer, rhs.denom.clone());
+        }
+        let lcm = self.denom.lcm(&rhs.denom);
+        let lhs = &self.numer * &(&lcm / &self.denom);
+        let right = &rhs.numer * &(&lcm / &rhs.denom);
+        Ratio::<BigInt>::new(&lhs - &right, lcm)
+    }
+
+    /// The product, in lowest terms.
+    pub fn mul(&self, rhs: &Ratio<BigInt>) -> Ratio<BigInt>
+        panics_only_if { specs.BigMulPanics self.now rhs.now }
+        ensures { result ≡ specs.mul self.now rhs.now }
+    {
+        let ad = self.numer.gcd(&rhs.denom);
+        let bc = self.denom.gcd(&rhs.numer);
+        let numer = &(&self.numer / &ad) * &(&rhs.numer / &bc);
+        let denom = &(&self.denom / &bc) * &(&rhs.denom / &ad);
+        Ratio::<BigInt>::new(numer, denom)
+    }
+
+    /// The quotient, in lowest terms.
+    pub fn div(&self, rhs: &Ratio<BigInt>) -> Ratio<BigInt>
+        panics_only_if { specs.BigDivPanics self.now rhs.now }
+        ensures { result ≡ specs.div self.now rhs.now }
+    {
+        let ac = self.numer.gcd(&rhs.numer);
+        let bd = self.denom.gcd(&rhs.denom);
+        let numer = &(&self.numer / &ac) * &(&rhs.denom / &bd);
+        let denom = &(&self.denom / &bd) * &(&rhs.numer / &ac);
+        Ratio::<BigInt>::new(numer, denom)
+    }
+
+    /// The order of the traits: the order of the cross products for two ratios with a positive denominator, and an
+    /// improper ratio after all others.
+    pub fn cmp(&self, other: &Ratio<BigInt>) -> Ordering
+        ensures { result ≡ specs.total_cmp self.now other.now }
+    {
+        let zero = BigInt::zero();
+        if self.denom > zero {
+            if other.denom > zero {
+                let left = &self.numer * &other.denom;
+                let right = &other.numer * &self.denom;
+                if left < right {
+                    Ordering::Less
+                } else if left == right {
+                    Ordering::Equal
+                } else {
+                    Ordering::Greater
+                }
+            } else {
+                Ordering::Less
+            }
+        } else if other.denom > zero {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    }
+}
+
+// `a + b` and the others, also with a `BigInt` on the right, and `+=` and the others.
+macro_rules! big_operator {
+    ($Trait:ident, $method:ident, $Assign:ident, $assign:ident, $spec:path, $Panics:path) => {
+        impl core::ops::$Trait for Ratio<BigInt> {
+            type Output = Ratio<BigInt>;
+
+            ghost gives = { λ a b result. result ≡ $spec a b };
+
+            fn $method(self, rhs: Ratio<BigInt>) -> Ratio<BigInt>
+                panics_only_if { $Panics self rhs }
+            {
+                Ratio::<BigInt>::$method(&self, &rhs)
+            }
+        }
+
+        impl core::ops::$Trait<BigInt> for Ratio<BigInt> {
+            type Output = Ratio<BigInt>;
+
+            ghost gives = { λ a b result. result ≡ $spec a (b, pos 1) };
+
+            fn $method(self, rhs: BigInt) -> Ratio<BigInt>
+                panics_only_if { $Panics self (rhs, pos 1) }
+            {
+                Ratio::<BigInt>::$method(&self, &Ratio::<BigInt>::from_integer(rhs))
+            }
+        }
+
+        impl core::ops::$Assign for Ratio<BigInt> {
+            ghost gives = { λ before other after. after ≡ $spec before other };
+
+            fn $assign(&mut self, rhs: Ratio<BigInt>)
+                panics_only_if { $Panics self.old rhs }
+            {
+                *self = Ratio::<BigInt>::$method(self, &rhs);
+            }
+        }
+
+        impl core::ops::$Assign<BigInt> for Ratio<BigInt> {
+            ghost gives = { λ before other after. after ≡ $spec before (other, pos 1) };
+
+            fn $assign(&mut self, rhs: BigInt)
+                panics_only_if { $Panics self.old (rhs, pos 1) }
+            {
+                *self = Ratio::<BigInt>::$method(self, &Ratio::<BigInt>::from_integer(rhs));
+            }
+        }
+    };
+}
+
+big_operator!(Add, add, AddAssign, add_assign, specs::add, specs::BigAddPanics);
+big_operator!(Sub, sub, SubAssign, sub_assign, specs::sub, specs::BigAddPanics);
+big_operator!(Mul, mul, MulAssign, mul_assign, specs::mul, specs::BigMulPanics);
+big_operator!(Div, div, DivAssign, div_assign, specs::div, specs::BigDivPanics);
+
+impl core::ops::Neg for Ratio<BigInt> {
+    type Output = Ratio<BigInt>;
+
+    ghost gives = { λ a result. result ≡ (neg_ℤ a.0, a.1) };
+
+    fn neg(self) -> Ratio<BigInt> {
+        Ratio::<BigInt>::neg(&self)
+    }
+}
+
+impl PartialEq for Ratio<BigInt> {
+    ghost eq = { λ x y. order.is_eq (specs.total_cmp x y) };
+    ghost laws = { partial_orders.of_ties total_order };
+
+    fn eq(&self, other: &Ratio<BigInt>) -> bool {
+        match Ratio::<BigInt>::cmp(self, other) {
+            Ordering::Equal => true,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Ratio<BigInt> {
+    ghost laws = { orders.ties total_order };
+}
+
+impl PartialOrd for Ratio<BigInt> {
+    ghost partial_cmp = { λ x y. Some (specs.total_cmp x y) };
+    ghost laws = { partial_orders.of_total total_order };
+
+    fn partial_cmp(&self, other: &Ratio<BigInt>) -> Option<Ordering> {
+        Some(Ratio::<BigInt>::cmp(self, other))
+    }
+}
+
+impl Ord for Ratio<BigInt> {
+    ghost cmp = { specs.total_cmp };
+    ghost total = { total_order };
+    ghost matches_partial_cmp = { λ _ _. refl };
+    ghost matches_eq = { λ _ _. refl };
+
+    fn cmp(&self, other: &Ratio<BigInt>) -> Ordering {
+        Ratio::<BigInt>::cmp(self, other)
+    }
+}
+
+impl Display for Ratio<BigInt> {
+    ghost shows = { λ r. Some λ bytes. bytes ≡ specs.ratio_text r };
+
+    fn fmt_to<W: Write>(&self, f: &mut Formatter<'_, W>) -> fmt::Result {
+        if self.denom.is_one() {
+            write!(f, "{}", self.numer)
+        } else {
+            write!(f, "{}/{}", self.numer, self.denom)
+        }
+    }
+
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        self.fmt_to(f)
+    }
+}

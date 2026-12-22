@@ -1,0 +1,552 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The answers that each impl owes. `tools/impl_proofs.py` writes this file: an answer is the same for each type,
+-- with the type's names put in.
+from RattleGenerated.Prelude use ThisTarget
+mod Answers {𝓁} ⦃this_target : ThisTarget⦄ where
+
+use Rattle.num_integer.crate.needs {𝓁} as needs
+from Rattle.num_integer.specs.Lemmas.Divisors use gcd_below, gcd_more, gcd_positive, lcm_is, lcm_mul
+from Rattle.num_integer.specs.Lemmas.Floors use ceil_is, floor_is, mod_floor_is
+from Rattle.num_integer.specs.Lemmas.Powers use le_power, pow_one, root_below, root_small
+from RattleIntegers.Integer use positive_part
+from RattleGenerated.Prelude use inl, inr, ◌<◌, ◌≤◌, ℕ
+from RattleIntegers.Proofs.Integer use integers
+
+pub divisors-impl-Integer-for-i8-div_floor-returns : needs.divisors-impl-Integer-for-i8-div_floor-returns-goal
+divisors-impl-Integer-for-i8-div_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i8-mod_floor-returns : needs.divisors-impl-Integer-for-i8-mod_floor-returns-goal
+divisors-impl-Integer-for-i8-mod_floor-returns known =
+    grind (integers, mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i8-div_ceil-returns : needs.divisors-impl-Integer-for-i8-div_ceil-returns-goal
+divisors-impl-Integer-for-i8-div_ceil-returns known =
+    grind (integers, ceil_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i8-div_mod_floor-returns : needs.divisors-impl-Integer-for-i8-div_mod_floor-returns-goal
+divisors-impl-Integer-for-i8-div_mod_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is,
+      mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i8-lcm-panic!abort-allowed : needs.divisors-impl-Integer-for-i8-lcm-panic!abort-allowed-goal
+divisors-impl-Integer-for-i8-lcm-panic!abort-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i8-lcm-returns : needs.divisors-impl-Integer-for-i8-lcm-returns-goal
+divisors-impl-Integer-for-i8-lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i8-gcd_lcm-panic!abort-then-product!-allowed : needs.divisors-impl-Integer-for-i8-gcd_lcm-panic!abort-then-product!-allowed-goal
+divisors-impl-Integer-for-i8-gcd_lcm-panic!abort-then-product!-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i8-gcd_lcm-returns : needs.divisors-impl-Integer-for-i8-gcd_lcm-returns-goal
+divisors-impl-Integer-for-i8-gcd_lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i16-div_floor-returns : needs.divisors-impl-Integer-for-i16-div_floor-returns-goal
+divisors-impl-Integer-for-i16-div_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i16-mod_floor-returns : needs.divisors-impl-Integer-for-i16-mod_floor-returns-goal
+divisors-impl-Integer-for-i16-mod_floor-returns known =
+    grind (integers, mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i16-div_ceil-returns : needs.divisors-impl-Integer-for-i16-div_ceil-returns-goal
+divisors-impl-Integer-for-i16-div_ceil-returns known =
+    grind (integers, ceil_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i16-div_mod_floor-returns : needs.divisors-impl-Integer-for-i16-div_mod_floor-returns-goal
+divisors-impl-Integer-for-i16-div_mod_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is,
+      mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i16-lcm-panic!abort-allowed : needs.divisors-impl-Integer-for-i16-lcm-panic!abort-allowed-goal
+divisors-impl-Integer-for-i16-lcm-panic!abort-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i16-lcm-returns : needs.divisors-impl-Integer-for-i16-lcm-returns-goal
+divisors-impl-Integer-for-i16-lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i16-gcd_lcm-panic!abort-then-product!-allowed : needs.divisors-impl-Integer-for-i16-gcd_lcm-panic!abort-then-product!-allowed-goal
+divisors-impl-Integer-for-i16-gcd_lcm-panic!abort-then-product!-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i16-gcd_lcm-returns : needs.divisors-impl-Integer-for-i16-gcd_lcm-returns-goal
+divisors-impl-Integer-for-i16-gcd_lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i32-div_floor-returns : needs.divisors-impl-Integer-for-i32-div_floor-returns-goal
+divisors-impl-Integer-for-i32-div_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i32-mod_floor-returns : needs.divisors-impl-Integer-for-i32-mod_floor-returns-goal
+divisors-impl-Integer-for-i32-mod_floor-returns known =
+    grind (integers, mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i32-div_ceil-returns : needs.divisors-impl-Integer-for-i32-div_ceil-returns-goal
+divisors-impl-Integer-for-i32-div_ceil-returns known =
+    grind (integers, ceil_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i32-div_mod_floor-returns : needs.divisors-impl-Integer-for-i32-div_mod_floor-returns-goal
+divisors-impl-Integer-for-i32-div_mod_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is,
+      mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i32-lcm-panic!abort-allowed : needs.divisors-impl-Integer-for-i32-lcm-panic!abort-allowed-goal
+divisors-impl-Integer-for-i32-lcm-panic!abort-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i32-lcm-returns : needs.divisors-impl-Integer-for-i32-lcm-returns-goal
+divisors-impl-Integer-for-i32-lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i32-gcd_lcm-panic!abort-then-product!-allowed : needs.divisors-impl-Integer-for-i32-gcd_lcm-panic!abort-then-product!-allowed-goal
+divisors-impl-Integer-for-i32-gcd_lcm-panic!abort-then-product!-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i32-gcd_lcm-returns : needs.divisors-impl-Integer-for-i32-gcd_lcm-returns-goal
+divisors-impl-Integer-for-i32-gcd_lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i64-div_floor-returns : needs.divisors-impl-Integer-for-i64-div_floor-returns-goal
+divisors-impl-Integer-for-i64-div_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i64-mod_floor-returns : needs.divisors-impl-Integer-for-i64-mod_floor-returns-goal
+divisors-impl-Integer-for-i64-mod_floor-returns known =
+    grind (integers, mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i64-div_ceil-returns : needs.divisors-impl-Integer-for-i64-div_ceil-returns-goal
+divisors-impl-Integer-for-i64-div_ceil-returns known =
+    grind (integers, ceil_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i64-div_mod_floor-returns : needs.divisors-impl-Integer-for-i64-div_mod_floor-returns-goal
+divisors-impl-Integer-for-i64-div_mod_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is,
+      mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i64-lcm-panic!abort-allowed : needs.divisors-impl-Integer-for-i64-lcm-panic!abort-allowed-goal
+divisors-impl-Integer-for-i64-lcm-panic!abort-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i64-lcm-returns : needs.divisors-impl-Integer-for-i64-lcm-returns-goal
+divisors-impl-Integer-for-i64-lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i64-gcd_lcm-panic!abort-then-product!-allowed : needs.divisors-impl-Integer-for-i64-gcd_lcm-panic!abort-then-product!-allowed-goal
+divisors-impl-Integer-for-i64-gcd_lcm-panic!abort-then-product!-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i64-gcd_lcm-returns : needs.divisors-impl-Integer-for-i64-gcd_lcm-returns-goal
+divisors-impl-Integer-for-i64-gcd_lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-isize-div_floor-returns : needs.divisors-impl-Integer-for-isize-div_floor-returns-goal
+divisors-impl-Integer-for-isize-div_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-isize-mod_floor-returns : needs.divisors-impl-Integer-for-isize-mod_floor-returns-goal
+divisors-impl-Integer-for-isize-mod_floor-returns known =
+    grind (integers, mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-isize-div_ceil-returns : needs.divisors-impl-Integer-for-isize-div_ceil-returns-goal
+divisors-impl-Integer-for-isize-div_ceil-returns known =
+    grind (integers, ceil_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-isize-div_mod_floor-returns : needs.divisors-impl-Integer-for-isize-div_mod_floor-returns-goal
+divisors-impl-Integer-for-isize-div_mod_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is,
+      mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-isize-lcm-panic!abort-allowed : needs.divisors-impl-Integer-for-isize-lcm-panic!abort-allowed-goal
+divisors-impl-Integer-for-isize-lcm-panic!abort-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-isize-lcm-returns : needs.divisors-impl-Integer-for-isize-lcm-returns-goal
+divisors-impl-Integer-for-isize-lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-isize-gcd_lcm-panic!abort-then-product!-allowed : needs.divisors-impl-Integer-for-isize-gcd_lcm-panic!abort-then-product!-allowed-goal
+divisors-impl-Integer-for-isize-gcd_lcm-panic!abort-then-product!-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-isize-gcd_lcm-returns : needs.divisors-impl-Integer-for-isize-gcd_lcm-returns-goal
+divisors-impl-Integer-for-isize-gcd_lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i128-div_floor-returns : needs.divisors-impl-Integer-for-i128-div_floor-returns-goal
+divisors-impl-Integer-for-i128-div_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i128-mod_floor-returns : needs.divisors-impl-Integer-for-i128-mod_floor-returns-goal
+divisors-impl-Integer-for-i128-mod_floor-returns known =
+    grind (integers, mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i128-div_ceil-returns : needs.divisors-impl-Integer-for-i128-div_ceil-returns-goal
+divisors-impl-Integer-for-i128-div_ceil-returns known =
+    grind (integers, ceil_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i128-div_mod_floor-returns : needs.divisors-impl-Integer-for-i128-div_mod_floor-returns-goal
+divisors-impl-Integer-for-i128-div_mod_floor-returns known =
+    grind (integers, floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is,
+      mod_floor_is known.args.self!.now known.args.other!.now known.if-other!-eq0.is)
+
+pub divisors-impl-Integer-for-i128-lcm-panic!abort-allowed : needs.divisors-impl-Integer-for-i128-lcm-panic!abort-allowed-goal
+divisors-impl-Integer-for-i128-lcm-panic!abort-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u128-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i128-lcm-returns : needs.divisors-impl-Integer-for-i128-lcm-returns-goal
+divisors-impl-Integer-for-i128-lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u128-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-i128-gcd_lcm-panic!abort-then-product!-allowed : needs.divisors-impl-Integer-for-i128-gcd_lcm-panic!abort-then-product!-allowed-goal
+divisors-impl-Integer-for-i128-gcd_lcm-panic!abort-then-product!-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.if-product!.is, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u128-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is))
+
+pub divisors-impl-Integer-for-i128-gcd_lcm-returns : needs.divisors-impl-Integer-for-i128-gcd_lcm-returns-goal
+divisors-impl-Integer-for-i128-gcd_lcm-returns known =
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    grind (integers, same, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u128-g!.ensures.value, known.checked_mul.ensures.value, known.in-Some.is)
+
+pub divisors-impl-Integer-for-u8-gcd_lcm-nonzero_div-other! : needs.divisors-impl-Integer-for-u8-gcd_lcm-nonzero_div-other!-goal
+divisors-impl-Integer-for-u8-gcd_lcm-nonzero_div-other! known =
+    elim known.not-then-self!-eq0.branch [
+      | inl way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_more known.args.self!.now known.args.other!.now (omega only (way.if-self!-eq0.is)))
+      | inr way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_positive known.args.self!.now known.args.other!.now (omega only (way.if-other!-eq0.is)))
+    ]
+
+pub divisors-impl-Integer-for-u16-gcd_lcm-nonzero_div-other! : needs.divisors-impl-Integer-for-u16-gcd_lcm-nonzero_div-other!-goal
+divisors-impl-Integer-for-u16-gcd_lcm-nonzero_div-other! known =
+    elim known.not-then-self!-eq0.branch [
+      | inl way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_more known.args.self!.now known.args.other!.now (omega only (way.if-self!-eq0.is)))
+      | inr way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_positive known.args.self!.now known.args.other!.now (omega only (way.if-other!-eq0.is)))
+    ]
+
+pub divisors-impl-Integer-for-u32-gcd_lcm-nonzero_div-other! : needs.divisors-impl-Integer-for-u32-gcd_lcm-nonzero_div-other!-goal
+divisors-impl-Integer-for-u32-gcd_lcm-nonzero_div-other! known =
+    elim known.not-then-self!-eq0.branch [
+      | inl way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_more known.args.self!.now known.args.other!.now (omega only (way.if-self!-eq0.is)))
+      | inr way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_positive known.args.self!.now known.args.other!.now (omega only (way.if-other!-eq0.is)))
+    ]
+
+pub divisors-impl-Integer-for-u64-gcd_lcm-nonzero_div-other! : needs.divisors-impl-Integer-for-u64-gcd_lcm-nonzero_div-other!-goal
+divisors-impl-Integer-for-u64-gcd_lcm-nonzero_div-other! known =
+    elim known.not-then-self!-eq0.branch [
+      | inl way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_more known.args.self!.now known.args.other!.now (omega only (way.if-self!-eq0.is)))
+      | inr way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_positive known.args.self!.now known.args.other!.now (omega only (way.if-other!-eq0.is)))
+    ]
+
+pub divisors-impl-Integer-for-usize-gcd_lcm-nonzero_div-other! : needs.divisors-impl-Integer-for-usize-gcd_lcm-nonzero_div-other!-goal
+divisors-impl-Integer-for-usize-gcd_lcm-nonzero_div-other! known =
+    elim known.not-then-self!-eq0.branch [
+      | inl way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_more known.args.self!.now known.args.other!.now (omega only (way.if-self!-eq0.is)))
+      | inr way ↦ grind (known.g!.is, known.gcd_u64.ensures.value,
+          gcd_positive known.args.self!.now known.args.other!.now (omega only (way.if-other!-eq0.is)))
+    ]
+
+pub divisors-impl-Integer-for-u128-gcd_lcm-nonzero_div-other! : needs.divisors-impl-Integer-for-u128-gcd_lcm-nonzero_div-other!-goal
+divisors-impl-Integer-for-u128-gcd_lcm-nonzero_div-other! known =
+    elim known.not-then-self!-eq0.branch [
+      | inl way ↦ grind (known.g!.is, known.gcd_u128.ensures.value,
+          gcd_more known.args.self!.now known.args.other!.now (omega only (way.if-self!-eq0.is)))
+      | inr way ↦ grind (known.g!.is, known.gcd_u128.ensures.value,
+          gcd_positive known.args.self!.now known.args.other!.now (omega only (way.if-other!-eq0.is)))
+    ]
+
+pub divisors-impl-Integer-for-i64-lcm-panic!abort-in-None-allowed : needs.divisors-impl-Integer-for-i64-lcm-panic!abort-in-None-allowed-goal
+divisors-impl-Integer-for-i64-lcm-panic!abort-in-None-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-None.is))
+
+pub divisors-impl-Integer-for-i64-gcd_lcm-panic!abort-in-None-allowed : needs.divisors-impl-Integer-for-i64-gcd_lcm-panic!abort-in-None-allowed-goal
+divisors-impl-Integer-for-i64-gcd_lcm-panic!abort-in-None-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-None.is))
+
+pub divisors-impl-Integer-for-isize-lcm-panic!abort-in-None-allowed : needs.divisors-impl-Integer-for-isize-lcm-panic!abort-in-None-allowed-goal
+divisors-impl-Integer-for-isize-lcm-panic!abort-in-None-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-None.is))
+
+pub divisors-impl-Integer-for-isize-gcd_lcm-panic!abort-in-None-allowed : needs.divisors-impl-Integer-for-isize-gcd_lcm-panic!abort-in-None-allowed-goal
+divisors-impl-Integer-for-isize-gcd_lcm-panic!abort-in-None-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u64-g!.ensures.value, known.checked_mul.ensures.value, known.in-None.is))
+
+pub divisors-impl-Integer-for-i128-lcm-panic!abort-in-None-allowed : needs.divisors-impl-Integer-for-i128-lcm-panic!abort-in-None-allowed-goal
+divisors-impl-Integer-for-i128-lcm-panic!abort-in-None-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-self!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u128-g!.ensures.value, known.checked_mul.ensures.value, known.in-None.is))
+
+pub divisors-impl-Integer-for-i128-gcd_lcm-panic!abort-in-None-allowed : needs.divisors-impl-Integer-for-i128-gcd_lcm-panic!abort-in-None-allowed-goal
+divisors-impl-Integer-for-i128-gcd_lcm-panic!abort-in-None-allowed known =
+    λ _ fits.
+    let a_pos : 0 < known.a!.result = grind (integers, known.a!.is, known.unsigned_abs.ensures.value, known.if-a!-eq0.is) in
+    let same = lcm_is known.a!.result known.b!.result a_pos in
+    absurd (grind (integers, same, fits.1, known.a!.is, known.b!.is, known.unsigned_abs.ensures.value, known.unsigned_abs-2.ensures.value,
+      known.gcd_u128-g!.ensures.value, known.checked_mul.ensures.value, known.in-None.is))
+
+pub roots-impl-Roots-for-i8-nth_root-cast-result-then-self!-ge0 : needs.roots-impl-Roots-for-i8-nth_root-cast-result-then-self!-ge0-goal
+roots-impl-Roots-for-i8-nth_root-cast-result-then-self!-ge0 known =
+    grind (integers, root_below known.root_u64.result known.args.n! (positive_part known.args.self!.now)
+      (omega only (known.if-n!-eq0.is)) known.root_u64.ensures.value.0)
+
+pub roots-impl-Roots-for-i8-nth_root-returns-then-n!-eq1 : needs.roots-impl-Roots-for-i8-nth_root-returns-then-n!-eq1-goal
+roots-impl-Roots-for-i8-nth_root-returns-then-n!-eq1 known =
+    grind (integers, known.if-n!-eq1.is, pow_one)
+
+pub roots-impl-Roots-for-i8-nth_root-cast-result-3 : needs.roots-impl-Roots-for-i8-nth_root-cast-result-3-goal
+roots-impl-Roots-for-i8-nth_root-cast-result-3 known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i8-nth_root-overflow_neg-result : needs.roots-impl-Roots-for-i8-nth_root-overflow_neg-result-goal
+roots-impl-Roots-for-i8-nth_root-overflow_neg-result known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i16-nth_root-cast-result-then-self!-ge0 : needs.roots-impl-Roots-for-i16-nth_root-cast-result-then-self!-ge0-goal
+roots-impl-Roots-for-i16-nth_root-cast-result-then-self!-ge0 known =
+    grind (integers, root_below known.root_u64.result known.args.n! (positive_part known.args.self!.now)
+      (omega only (known.if-n!-eq0.is)) known.root_u64.ensures.value.0)
+
+pub roots-impl-Roots-for-i16-nth_root-returns-then-n!-eq1 : needs.roots-impl-Roots-for-i16-nth_root-returns-then-n!-eq1-goal
+roots-impl-Roots-for-i16-nth_root-returns-then-n!-eq1 known =
+    grind (integers, known.if-n!-eq1.is, pow_one)
+
+pub roots-impl-Roots-for-i16-nth_root-cast-result-3 : needs.roots-impl-Roots-for-i16-nth_root-cast-result-3-goal
+roots-impl-Roots-for-i16-nth_root-cast-result-3 known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i16-nth_root-overflow_neg-result : needs.roots-impl-Roots-for-i16-nth_root-overflow_neg-result-goal
+roots-impl-Roots-for-i16-nth_root-overflow_neg-result known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i32-nth_root-cast-result-then-self!-ge0 : needs.roots-impl-Roots-for-i32-nth_root-cast-result-then-self!-ge0-goal
+roots-impl-Roots-for-i32-nth_root-cast-result-then-self!-ge0 known =
+    grind (integers, root_below known.root_u64.result known.args.n! (positive_part known.args.self!.now)
+      (omega only (known.if-n!-eq0.is)) known.root_u64.ensures.value.0)
+
+pub roots-impl-Roots-for-i32-nth_root-returns-then-n!-eq1 : needs.roots-impl-Roots-for-i32-nth_root-returns-then-n!-eq1-goal
+roots-impl-Roots-for-i32-nth_root-returns-then-n!-eq1 known =
+    grind (integers, known.if-n!-eq1.is, pow_one)
+
+pub roots-impl-Roots-for-i32-nth_root-cast-result-3 : needs.roots-impl-Roots-for-i32-nth_root-cast-result-3-goal
+roots-impl-Roots-for-i32-nth_root-cast-result-3 known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i32-nth_root-overflow_neg-result : needs.roots-impl-Roots-for-i32-nth_root-overflow_neg-result-goal
+roots-impl-Roots-for-i32-nth_root-overflow_neg-result known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i64-nth_root-cast-result-then-self!-ge0 : needs.roots-impl-Roots-for-i64-nth_root-cast-result-then-self!-ge0-goal
+roots-impl-Roots-for-i64-nth_root-cast-result-then-self!-ge0 known =
+    grind (integers, root_below known.root_u64.result known.args.n! (positive_part known.args.self!.now)
+      (omega only (known.if-n!-eq0.is)) known.root_u64.ensures.value.0)
+
+pub roots-impl-Roots-for-i64-nth_root-returns-then-n!-eq1 : needs.roots-impl-Roots-for-i64-nth_root-returns-then-n!-eq1-goal
+roots-impl-Roots-for-i64-nth_root-returns-then-n!-eq1 known =
+    grind (integers, known.if-n!-eq1.is, pow_one)
+
+pub roots-impl-Roots-for-i64-nth_root-cast-result-3 : needs.roots-impl-Roots-for-i64-nth_root-cast-result-3-goal
+roots-impl-Roots-for-i64-nth_root-cast-result-3 known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i64-nth_root-overflow_neg-result : needs.roots-impl-Roots-for-i64-nth_root-overflow_neg-result-goal
+roots-impl-Roots-for-i64-nth_root-overflow_neg-result known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-isize-nth_root-cast-result-then-self!-ge0 : needs.roots-impl-Roots-for-isize-nth_root-cast-result-then-self!-ge0-goal
+roots-impl-Roots-for-isize-nth_root-cast-result-then-self!-ge0 known =
+    grind (integers, root_below known.root_u64.result known.args.n! (positive_part known.args.self!.now)
+      (omega only (known.if-n!-eq0.is)) known.root_u64.ensures.value.0)
+
+pub roots-impl-Roots-for-isize-nth_root-returns-then-n!-eq1 : needs.roots-impl-Roots-for-isize-nth_root-returns-then-n!-eq1-goal
+roots-impl-Roots-for-isize-nth_root-returns-then-n!-eq1 known =
+    grind (integers, known.if-n!-eq1.is, pow_one)
+
+pub roots-impl-Roots-for-isize-nth_root-cast-result-3 : needs.roots-impl-Roots-for-isize-nth_root-cast-result-3-goal
+roots-impl-Roots-for-isize-nth_root-cast-result-3 known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-isize-nth_root-overflow_neg-result : needs.roots-impl-Roots-for-isize-nth_root-overflow_neg-result-goal
+roots-impl-Roots-for-isize-nth_root-overflow_neg-result known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u64-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u64-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i128-nth_root-cast-result-then-self!-ge0 : needs.roots-impl-Roots-for-i128-nth_root-cast-result-then-self!-ge0-goal
+roots-impl-Roots-for-i128-nth_root-cast-result-then-self!-ge0 known =
+    grind (integers, root_below known.root_u128.result known.args.n! (positive_part known.args.self!.now)
+      (omega only (known.if-n!-eq0.is)) known.root_u128.ensures.value.0)
+
+pub roots-impl-Roots-for-i128-nth_root-returns-then-n!-eq1 : needs.roots-impl-Roots-for-i128-nth_root-returns-then-n!-eq1-goal
+roots-impl-Roots-for-i128-nth_root-returns-then-n!-eq1 known =
+    grind (integers, known.if-n!-eq1.is, pow_one)
+
+pub roots-impl-Roots-for-i128-nth_root-cast-result-3 : needs.roots-impl-Roots-for-i128-nth_root-cast-result-3-goal
+roots-impl-Roots-for-i128-nth_root-cast-result-3 known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u128-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u128-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-i128-nth_root-overflow_neg-result : needs.roots-impl-Roots-for-i128-nth_root-overflow_neg-result-goal
+roots-impl-Roots-for-i128-nth_root-overflow_neg-result known =
+    let far : 2 ≤ known.args.n! = omega only (known.if-n!-eq0.is, known.if-n!-eq0-2.is, known.if-n!-eq1.is) in
+    let small = root_small known.root_u128-2.result known.args.n! known.unsigned_abs.result far
+      known.root_u128-2.ensures.value.0 in
+    grind (integers, small, known.unsigned_abs.ensures.value, known.unsigned_abs.range)
+
+pub roots-impl-Roots-for-u8-nth_root-cast-result-2 : needs.roots-impl-Roots-for-u8-nth_root-cast-result-2-goal
+roots-impl-Roots-for-u8-nth_root-cast-result-2 known =
+    grind (root_below known.root_u64.result known.args.n! known.args.self!.now (omega only (known.if-n!-eq0.is))
+      known.root_u64.ensures.value.0)
+
+pub roots-impl-Roots-for-u16-nth_root-cast-result-2 : needs.roots-impl-Roots-for-u16-nth_root-cast-result-2-goal
+roots-impl-Roots-for-u16-nth_root-cast-result-2 known =
+    grind (root_below known.root_u64.result known.args.n! known.args.self!.now (omega only (known.if-n!-eq0.is))
+      known.root_u64.ensures.value.0)
+
+pub roots-impl-Roots-for-u32-nth_root-cast-result-2 : needs.roots-impl-Roots-for-u32-nth_root-cast-result-2-goal
+roots-impl-Roots-for-u32-nth_root-cast-result-2 known =
+    grind (root_below known.root_u64.result known.args.n! known.args.self!.now (omega only (known.if-n!-eq0.is))
+      known.root_u64.ensures.value.0)

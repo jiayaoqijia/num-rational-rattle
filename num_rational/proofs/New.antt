@@ -1,0 +1,212 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- `new`: lowest terms, and where it panics.
+from RattleGenerated.Prelude use ThisTarget
+mod New {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+use Rattle.num_rational.crate.needs {𝓁} as needs
+from Rattle.num_rational.specs.Lemmas.Lowest use gcd_fits, gcd_of_positive, lowest_one, lowest_zero, reduce_general
+from RattleGenerated.Prelude use false, inl, inr, true, ◌⊎◌
+from Rattle.num_rational.specs use Lowest, Same, gcd_of, settle
+from RattleIntegers.Integer use neg_ℤ, pos, ℤ, ◌/ℤ◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- i64
+
+pub impl-Ratio-i64-new-returns-then-numer!-eq0-clause-lowest : needs.impl-Ratio-i64-new-returns-then-numer!-eq0-clause-lowest-goal
+impl-Ratio-i64-new-returns-then-numer!-eq0-clause-lowest known =
+    subst (λ it. Lowest (pos 0, pos 1) × Same (pos 0, pos 1) it known.args.denom!) (sym known.if-numer!-eq0.is)
+      (lowest_zero known.args.denom!)
+
+pub impl-Ratio-i64-new-returns-then-numer!-denom!-clause-lowest : needs.impl-Ratio-i64-new-returns-then-numer!-denom!-clause-lowest-goal
+impl-Ratio-i64-new-returns-then-numer!-denom!-clause-lowest known =
+    subst (λ it. Lowest (pos 1, pos 1) × Same (pos 1, pos 1) known.args.numer! it) known.if-numer!-denom!.is
+      (lowest_one known.args.numer!)
+
+pub impl-Ratio-i64-new-gcd-g!-allowed : needs.impl-Ratio-i64-new-gcd-g!-allowed-goal
+impl-Ratio-i64-new-gcd-g!-allowed known bad =
+    absurd (bad (gcd_fits 64 known.args.numer! known.args.denom! known.ranges.numer!.0 known.ranges.numer!.1
+      known.ranges.denom!.0 known.ranges.denom!.1 known.if-numer!-eq0.is known.if-denom!-eq0.is
+      known.if-numer!-denom!.is))
+
+pub impl-Ratio-i64-new-nonzero_div-n! : needs.impl-Ratio-i64-new-nonzero_div-n!-goal
+impl-Ratio-i64-new-nonzero_div-n! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i64-new-nonzero_div-d! : needs.impl-Ratio-i64-new-nonzero_div-d!-goal
+impl-Ratio-i64-new-nonzero_div-d! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i64-new-returns-clause-lowest : needs.impl-Ratio-i64-new-returns-clause-lowest-goal
+impl-Ratio-i64-new-returns-clause-lowest known =
+    let n = known.args.numer! in
+    let d = known.args.denom! in
+    let general = reduce_general known.args.numer! known.args.denom! known.if-numer!-eq0.is known.if-denom!-eq0.is in
+    elim known.if-d!-lt0.branch [
+      inl way ↦
+        let first : way.in-Some.field-0 ≡ neg_ℤ known.n!.result =
+          grind (way.checked_neg.ensures.value, way.in-Some.is) in
+        let second : way.in-Some-checked_neg.field-0 ≡ neg_ℤ known.d!.result =
+          grind (way.checked_neg-then-d!-lt0.ensures.value, way.in-Some-checked_neg.is) in
+        let same : known.if-d!-lt0.value ≡ settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d) =
+          grind (way.value-is, first, second, known.n!.is, known.d!.is, known.gcd-g!.ensures.value, way.if-d!-lt0.is) in
+        subst (λ it. Lowest it × Same it n d) (sym same) general
+    | inr way ↦
+        let same : known.if-d!-lt0.value ≡ settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d) =
+          grind (way.value-is, known.n!.is, known.d!.is, known.gcd-g!.ensures.value, way.if-d!-lt0.is) in
+        subst (λ it. Lowest it × Same it n d) (sym same) general
+    ]
+
+-- `checked_reduce` takes the same steps.
+
+pub impl-Ratio-i64-checked_reduce-gcd-g!-allowed : needs.impl-Ratio-i64-checked_reduce-gcd-g!-allowed-goal
+impl-Ratio-i64-checked_reduce-gcd-g!-allowed known bad =
+    absurd (bad (gcd_fits 64 known.args.numer! known.args.denom! known.ranges.numer!.0 known.ranges.numer!.1
+      known.ranges.denom!.0 known.ranges.denom!.1 known.if-numer!-eq0.is known.if-denom!-eq0.is
+      known.if-numer!-denom!.is))
+
+pub impl-Ratio-i64-checked_reduce-nonzero_div-n! : needs.impl-Ratio-i64-checked_reduce-nonzero_div-n!-goal
+impl-Ratio-i64-checked_reduce-nonzero_div-n! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i64-checked_reduce-nonzero_div-d! : needs.impl-Ratio-i64-checked_reduce-nonzero_div-d!-goal
+impl-Ratio-i64-checked_reduce-nonzero_div-d! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+-- ---- i32
+
+pub impl-Ratio-i32-new-returns-then-numer!-eq0-clause-lowest : needs.impl-Ratio-i32-new-returns-then-numer!-eq0-clause-lowest-goal
+impl-Ratio-i32-new-returns-then-numer!-eq0-clause-lowest known =
+    subst (λ it. Lowest (pos 0, pos 1) × Same (pos 0, pos 1) it known.args.denom!) (sym known.if-numer!-eq0.is)
+      (lowest_zero known.args.denom!)
+
+pub impl-Ratio-i32-new-returns-then-numer!-denom!-clause-lowest : needs.impl-Ratio-i32-new-returns-then-numer!-denom!-clause-lowest-goal
+impl-Ratio-i32-new-returns-then-numer!-denom!-clause-lowest known =
+    subst (λ it. Lowest (pos 1, pos 1) × Same (pos 1, pos 1) known.args.numer! it) known.if-numer!-denom!.is
+      (lowest_one known.args.numer!)
+
+pub impl-Ratio-i32-new-gcd-g!-allowed : needs.impl-Ratio-i32-new-gcd-g!-allowed-goal
+impl-Ratio-i32-new-gcd-g!-allowed known bad =
+    absurd (bad (gcd_fits 32 known.args.numer! known.args.denom! known.ranges.numer!.0 known.ranges.numer!.1
+      known.ranges.denom!.0 known.ranges.denom!.1 known.if-numer!-eq0.is known.if-denom!-eq0.is
+      known.if-numer!-denom!.is))
+
+pub impl-Ratio-i32-new-nonzero_div-n! : needs.impl-Ratio-i32-new-nonzero_div-n!-goal
+impl-Ratio-i32-new-nonzero_div-n! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i32-new-nonzero_div-d! : needs.impl-Ratio-i32-new-nonzero_div-d!-goal
+impl-Ratio-i32-new-nonzero_div-d! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i32-new-returns-clause-lowest : needs.impl-Ratio-i32-new-returns-clause-lowest-goal
+impl-Ratio-i32-new-returns-clause-lowest known =
+    let n = known.args.numer! in
+    let d = known.args.denom! in
+    let general = reduce_general known.args.numer! known.args.denom! known.if-numer!-eq0.is known.if-denom!-eq0.is in
+    elim known.if-d!-lt0.branch [
+      inl way ↦
+        let first : way.in-Some.field-0 ≡ neg_ℤ known.n!.result =
+          grind (way.checked_neg.ensures.value, way.in-Some.is) in
+        let second : way.in-Some-checked_neg.field-0 ≡ neg_ℤ known.d!.result =
+          grind (way.checked_neg-then-d!-lt0.ensures.value, way.in-Some-checked_neg.is) in
+        let same : known.if-d!-lt0.value ≡ settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d) =
+          grind (way.value-is, first, second, known.n!.is, known.d!.is, known.gcd-g!.ensures.value, way.if-d!-lt0.is) in
+        subst (λ it. Lowest it × Same it n d) (sym same) general
+    | inr way ↦
+        let same : known.if-d!-lt0.value ≡ settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d) =
+          grind (way.value-is, known.n!.is, known.d!.is, known.gcd-g!.ensures.value, way.if-d!-lt0.is) in
+        subst (λ it. Lowest it × Same it n d) (sym same) general
+    ]
+
+-- `checked_reduce` takes the same steps.
+
+pub impl-Ratio-i32-checked_reduce-gcd-g!-allowed : needs.impl-Ratio-i32-checked_reduce-gcd-g!-allowed-goal
+impl-Ratio-i32-checked_reduce-gcd-g!-allowed known bad =
+    absurd (bad (gcd_fits 32 known.args.numer! known.args.denom! known.ranges.numer!.0 known.ranges.numer!.1
+      known.ranges.denom!.0 known.ranges.denom!.1 known.if-numer!-eq0.is known.if-denom!-eq0.is
+      known.if-numer!-denom!.is))
+
+pub impl-Ratio-i32-checked_reduce-nonzero_div-n! : needs.impl-Ratio-i32-checked_reduce-nonzero_div-n!-goal
+impl-Ratio-i32-checked_reduce-nonzero_div-n! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i32-checked_reduce-nonzero_div-d! : needs.impl-Ratio-i32-checked_reduce-nonzero_div-d!-goal
+impl-Ratio-i32-checked_reduce-nonzero_div-d! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+-- ---- i128
+
+pub impl-Ratio-i128-new-returns-then-numer!-eq0-clause-lowest : needs.impl-Ratio-i128-new-returns-then-numer!-eq0-clause-lowest-goal
+impl-Ratio-i128-new-returns-then-numer!-eq0-clause-lowest known =
+    subst (λ it. Lowest (pos 0, pos 1) × Same (pos 0, pos 1) it known.args.denom!) (sym known.if-numer!-eq0.is)
+      (lowest_zero known.args.denom!)
+
+pub impl-Ratio-i128-new-returns-then-numer!-denom!-clause-lowest : needs.impl-Ratio-i128-new-returns-then-numer!-denom!-clause-lowest-goal
+impl-Ratio-i128-new-returns-then-numer!-denom!-clause-lowest known =
+    subst (λ it. Lowest (pos 1, pos 1) × Same (pos 1, pos 1) known.args.numer! it) known.if-numer!-denom!.is
+      (lowest_one known.args.numer!)
+
+pub impl-Ratio-i128-new-gcd-g!-allowed : needs.impl-Ratio-i128-new-gcd-g!-allowed-goal
+impl-Ratio-i128-new-gcd-g!-allowed known bad =
+    absurd (bad (gcd_fits 128 known.args.numer! known.args.denom! known.ranges.numer!.0 known.ranges.numer!.1
+      known.ranges.denom!.0 known.ranges.denom!.1 known.if-numer!-eq0.is known.if-denom!-eq0.is
+      known.if-numer!-denom!.is))
+
+pub impl-Ratio-i128-new-nonzero_div-n! : needs.impl-Ratio-i128-new-nonzero_div-n!-goal
+impl-Ratio-i128-new-nonzero_div-n! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i128-new-nonzero_div-d! : needs.impl-Ratio-i128-new-nonzero_div-d!-goal
+impl-Ratio-i128-new-nonzero_div-d! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i128-new-returns-clause-lowest : needs.impl-Ratio-i128-new-returns-clause-lowest-goal
+impl-Ratio-i128-new-returns-clause-lowest known =
+    let n = known.args.numer! in
+    let d = known.args.denom! in
+    let general = reduce_general known.args.numer! known.args.denom! known.if-numer!-eq0.is known.if-denom!-eq0.is in
+    elim known.if-d!-lt0.branch [
+      inl way ↦
+        let first : way.in-Some.field-0 ≡ neg_ℤ known.n!.result =
+          grind (way.checked_neg.ensures.value, way.in-Some.is) in
+        let second : way.in-Some-checked_neg.field-0 ≡ neg_ℤ known.d!.result =
+          grind (way.checked_neg-then-d!-lt0.ensures.value, way.in-Some-checked_neg.is) in
+        let same : known.if-d!-lt0.value ≡ settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d) =
+          grind (way.value-is, first, second, known.n!.is, known.d!.is, known.gcd-g!.ensures.value, way.if-d!-lt0.is) in
+        subst (λ it. Lowest it × Same it n d) (sym same) general
+    | inr way ↦
+        let same : known.if-d!-lt0.value ≡ settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d) =
+          grind (way.value-is, known.n!.is, known.d!.is, known.gcd-g!.ensures.value, way.if-d!-lt0.is) in
+        subst (λ it. Lowest it × Same it n d) (sym same) general
+    ]
+
+-- `checked_reduce` takes the same steps.
+
+pub impl-Ratio-i128-checked_reduce-gcd-g!-allowed : needs.impl-Ratio-i128-checked_reduce-gcd-g!-allowed-goal
+impl-Ratio-i128-checked_reduce-gcd-g!-allowed known bad =
+    absurd (bad (gcd_fits 128 known.args.numer! known.args.denom! known.ranges.numer!.0 known.ranges.numer!.1
+      known.ranges.denom!.0 known.ranges.denom!.1 known.if-numer!-eq0.is known.if-denom!-eq0.is
+      known.if-numer!-denom!.is))
+
+pub impl-Ratio-i128-checked_reduce-nonzero_div-n! : needs.impl-Ratio-i128-checked_reduce-nonzero_div-n!-goal
+impl-Ratio-i128-checked_reduce-nonzero_div-n! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))
+
+pub impl-Ratio-i128-checked_reduce-nonzero_div-d! : needs.impl-Ratio-i128-checked_reduce-nonzero_div-d!-goal
+impl-Ratio-i128-checked_reduce-nonzero_div-d! known nil =
+    let some = gcd_of_positive known.args.numer! known.args.denom! known.if-numer!-eq0.is in
+    absurd (grind (some, nil, known.gcd-g!.ensures.value))

@@ -1,0 +1,416 @@
+// Copyright 2026 The num-integer-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `Integer` for each primitive type, and the binary method for the greatest common divisor.
+
+use crate::Integer;
+use num_traits::Integral;
+
+/// The greatest common divisor by Stein's binary method. That of 0 and `b` is `b`.
+#[inline]
+pub fn gcd_u64(a: u64, b: u64) -> u64
+    ensures { result ≡ specs.gcd a b }
+{
+    if a == 0 {
+        return b;
+    }
+    if b == 0 {
+        return a;
+    }
+    let i = a.trailing_zeros();
+    let j = b.trailing_zeros();
+    let mut m = a >> i;
+    let mut n = b >> j;
+    while m != n {
+        if m > n {
+            m -= n;
+            m >>= m.trailing_zeros();
+        } else {
+            n -= m;
+            n >>= n.trailing_zeros();
+        }
+    }
+    m << (if i < j { i } else { j })
+}
+
+/// The same for 128 bits.
+#[inline]
+pub fn gcd_u128(a: u128, b: u128) -> u128
+    ensures { result ≡ specs.gcd a b }
+{
+    if a == 0 {
+        return b;
+    }
+    if b == 0 {
+        return a;
+    }
+    let i = a.trailing_zeros();
+    let j = b.trailing_zeros();
+    let mut m = a >> i;
+    let mut n = b >> j;
+    while m != n {
+        if m > n {
+            m -= n;
+            m >>= m.trailing_zeros();
+        } else {
+            n -= m;
+            n >>= n.trailing_zeros();
+        }
+    }
+    m << (if i < j { i } else { j })
+}
+
+macro_rules! unsigned {
+    ($($T:ident $bits:literal $W:ident $gcd:ident;)*) => {$(
+        impl Integer for $T {
+            #[inline]
+            fn div_floor(&self, other: &$T) -> $T
+                panics_only_if { other.now ≡ 0 }
+            {
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                *self / *other
+            }
+
+            #[inline]
+            fn mod_floor(&self, other: &$T) -> $T
+                panics_only_if { other.now ≡ 0 }
+            {
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                *self % *other
+            }
+
+            #[inline]
+            fn div_mod_floor(&self, other: &$T) -> ($T, $T)
+                panics_only_if { other.now ≡ 0 }
+            {
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                (*self / *other, *self % *other)
+            }
+
+            #[inline]
+            fn div_ceil(&self, other: &$T) -> $T
+                panics_only_if { other.now ≡ 0 }
+            {
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                let q = *self / *other;
+                if *self % *other != 0 { q + 1 } else { q }
+            }
+
+            #[inline]
+            fn gcd(&self, other: &$T) -> $T
+                panics_only_if { ⊥ }
+            {
+                $gcd(*self as $W, *other as $W) as $T
+            }
+
+            #[inline]
+            fn lcm(&self, other: &$T) -> $T
+                panics_only_if { ¬ specs.Fits false $bits (specs.lcm_of (pos self.now) (pos other.now)) }
+            {
+                if *self == 0 || *other == 0 {
+                    return 0;
+                }
+                let g = $gcd(*self as $W, *other as $W) as $T;
+                match self.checked_mul(*other / g) {
+                    Some(product) => product,
+                    None => panic!("attempt to multiply with overflow"),
+                }
+            }
+
+            #[inline]
+            fn gcd_lcm(&self, other: &$T) -> ($T, $T)
+                panics_only_if { ¬ specs.Fits false $bits (specs.lcm_of (pos self.now) (pos other.now)) }
+            {
+                if *self == 0 && *other == 0 {
+                    return (0, 0);
+                }
+                let g = $gcd(*self as $W, *other as $W) as $T;
+                match self.checked_mul(*other / g) {
+                    Some(product) => (g, product),
+                    None => panic!("attempt to multiply with overflow"),
+                }
+            }
+
+            #[inline]
+            fn is_multiple_of(&self, other: &$T) -> bool
+                panics_only_if { ⊥ }
+            {
+                if *other == 0 {
+                    return *self == 0;
+                }
+                *self % *other == 0
+            }
+
+            #[inline]
+            fn is_even(&self) -> bool
+                panics_only_if { ⊥ }
+            {
+                *self % 2 == 0
+            }
+
+            #[inline]
+            fn is_odd(&self) -> bool
+                panics_only_if { ⊥ }
+            {
+                *self % 2 != 0
+            }
+
+            #[inline]
+            fn div_rem(&self, other: &$T) -> ($T, $T)
+                panics_only_if { other.now ≡ 0 }
+            {
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                (*self / *other, *self % *other)
+            }
+
+            #[inline]
+            fn next_multiple_of(&self, other: &$T) -> $T
+                panics_only_if {
+                    (other.now ≡ 0) ⊎ ¬ specs.Fits false $bits (specs.next_multiple (pos self.now) (pos other.now))
+                }
+            {
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                let m = *self % *other;
+                if m == 0 {
+                    return *self;
+                }
+                match self.checked_add(*other - m) {
+                    Some(next) => next,
+                    None => panic!("attempt to add with overflow"),
+                }
+            }
+
+            #[inline]
+            fn prev_multiple_of(&self, other: &$T) -> $T
+                panics_only_if { other.now ≡ 0 }
+            {
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                *self - *self % *other
+            }
+        }
+    )*};
+}
+
+unsigned! {
+    u8 8 u64 gcd_u64;
+    u16 16 u64 gcd_u64;
+    u32 32 u64 gcd_u64;
+    u64 64 u64 gcd_u64;
+    usize 64 u64 gcd_u64;
+    u128 128 u128 gcd_u128;
+}
+
+macro_rules! signed {
+    ($($T:ident $bits:literal $W:ident $gcd:ident;)*) => {$(
+        impl Integer for $T {
+            #[inline]
+            fn div_floor(&self, other: &$T) -> $T
+                panics_only_if { ¬ specs.CanDivide true $bits self.now other.now }
+            {
+                if *other == 0 || (*other == -1 && *self == <$T>::MIN) {
+                    panic!("attempt to divide by zero, or with overflow");
+                }
+                let d = *self / *other;
+                let r = *self % *other;
+                if (r > 0 && *other < 0) || (r < 0 && *other > 0) { d - 1 } else { d }
+            }
+
+            #[inline]
+            fn mod_floor(&self, other: &$T) -> $T
+                panics_only_if { ¬ specs.CanDivide true $bits self.now other.now }
+            {
+                if *other == 0 || (*other == -1 && *self == <$T>::MIN) {
+                    panic!("attempt to divide by zero, or with overflow");
+                }
+                let r = *self % *other;
+                if (r > 0 && *other < 0) || (r < 0 && *other > 0) { r + *other } else { r }
+            }
+
+            #[inline]
+            fn div_mod_floor(&self, other: &$T) -> ($T, $T)
+                panics_only_if { ¬ specs.CanDivide true $bits self.now other.now }
+            {
+                if *other == 0 || (*other == -1 && *self == <$T>::MIN) {
+                    panic!("attempt to divide by zero, or with overflow");
+                }
+                let d = *self / *other;
+                let r = *self % *other;
+                if (r > 0 && *other < 0) || (r < 0 && *other > 0) { (d - 1, r + *other) } else { (d, r) }
+            }
+
+            #[inline]
+            fn div_ceil(&self, other: &$T) -> $T
+                panics_only_if { ¬ specs.CanDivide true $bits self.now other.now }
+            {
+                if *other == 0 || (*other == -1 && *self == <$T>::MIN) {
+                    panic!("attempt to divide by zero, or with overflow");
+                }
+                let d = *self / *other;
+                let r = *self % *other;
+                if (r > 0 && *other > 0) || (r < 0 && *other < 0) { d + 1 } else { d }
+            }
+
+            #[inline]
+            fn gcd(&self, other: &$T) -> $T
+                panics_only_if { ¬ specs.Fits true $bits (specs.gcd_of self.now other.now) }
+            {
+                let g = $gcd(self.unsigned_abs() as $W, other.unsigned_abs() as $W);
+                if g > <$T>::MAX as $W {
+                    panic!("attempt to negate with overflow");
+                }
+                g as $T
+            }
+
+            #[inline]
+            fn lcm(&self, other: &$T) -> $T
+                panics_only_if { ¬ specs.Fits true $bits (specs.lcm_of self.now other.now) }
+            {
+                if *self == 0 || *other == 0 {
+                    return 0;
+                }
+                let a = self.unsigned_abs() as $W;
+                let b = other.unsigned_abs() as $W;
+                let g = $gcd(a, b);
+                match (a / g).checked_mul(b) {
+                    Some(product) => {
+                        if product > <$T>::MAX as $W {
+                            panic!("attempt to multiply with overflow");
+                        }
+                        product as $T
+                    }
+                    None => panic!("attempt to multiply with overflow"),
+                }
+            }
+
+            #[inline]
+            fn gcd_lcm(&self, other: &$T) -> ($T, $T)
+                panics_only_if {
+                    ¬ (specs.Fits true $bits (specs.gcd_of self.now other.now)
+                      × specs.Fits true $bits (specs.lcm_of self.now other.now))
+                }
+            {
+                if *self == 0 && *other == 0 {
+                    return (0, 0);
+                }
+                let a = self.unsigned_abs() as $W;
+                let b = other.unsigned_abs() as $W;
+                let g = $gcd(a, b);
+                if g > <$T>::MAX as $W {
+                    panic!("attempt to negate with overflow");
+                }
+                if a == 0 || b == 0 {
+                    return (g as $T, 0);
+                }
+                match (a / g).checked_mul(b) {
+                    Some(product) => {
+                        if product > <$T>::MAX as $W {
+                            panic!("attempt to multiply with overflow");
+                        }
+                        (g as $T, product as $T)
+                    }
+                    None => panic!("attempt to multiply with overflow"),
+                }
+            }
+
+            #[inline]
+            fn is_multiple_of(&self, other: &$T) -> bool
+                panics_only_if { (self.now ≡ specs.least true $bits) × (other.now ≡ specs.minus_one) }
+            {
+                if *other == -1 && *self == <$T>::MIN {
+                    panic!("attempt to calculate the remainder with overflow");
+                }
+                if *other == 0 {
+                    return *self == 0;
+                }
+                *self % *other == 0
+            }
+
+            #[inline]
+            fn is_even(&self) -> bool
+                panics_only_if { ⊥ }
+            {
+                *self % 2 == 0
+            }
+
+            #[inline]
+            fn is_odd(&self) -> bool
+                panics_only_if { ⊥ }
+            {
+                *self % 2 != 0
+            }
+
+            #[inline]
+            fn div_rem(&self, other: &$T) -> ($T, $T)
+                panics_only_if { ¬ specs.CanDivide true $bits self.now other.now }
+            {
+                if *other == 0 || (*other == -1 && *self == <$T>::MIN) {
+                    panic!("attempt to divide by zero, or with overflow");
+                }
+                (*self / *other, *self % *other)
+            }
+
+            #[inline]
+            fn next_multiple_of(&self, other: &$T) -> $T
+                panics_only_if {
+                    (other.now ≡ pos 0) ⊎ ¬ specs.Fits true $bits (specs.next_multiple self.now other.now)
+                }
+            {
+                if *other == -1 {
+                    return *self;
+                }
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                let m = self.mod_floor(other);
+                if m == 0 {
+                    return *self;
+                }
+                match self.checked_add(*other - m) {
+                    Some(next) => next,
+                    None => panic!("attempt to add with overflow"),
+                }
+            }
+
+            #[inline]
+            fn prev_multiple_of(&self, other: &$T) -> $T
+                panics_only_if {
+                    (other.now ≡ pos 0) ⊎ ¬ specs.Fits true $bits (specs.prev_multiple self.now other.now)
+                }
+            {
+                if *other == -1 {
+                    return *self;
+                }
+                if *other == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                match self.checked_sub(self.mod_floor(other)) {
+                    Some(previous) => previous,
+                    None => panic!("attempt to subtract with overflow"),
+                }
+            }
+        }
+    )*};
+}
+
+signed! {
+    i8 8 u64 gcd_u64;
+    i16 16 u64 gcd_u64;
+    i32 32 u64 gcd_u64;
+    i64 64 u64 gcd_u64;
+    isize 64 u64 gcd_u64;
+    i128 128 u128 gcd_u128;
+}

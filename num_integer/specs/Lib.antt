@@ -1,0 +1,65 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the contracts of `num_integer` say, over the integers. A value is the integer that `Integral.int` gives,
+-- as in `num_traits`.
+
+pub mod Lemmas
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+pub from native.Gcd use gcd
+pub from Rattle.num_traits.specs use CanDivide, Fits, greatest, least
+pub from Rattle.core.specs.Numbers.Int use quotient, remainder
+from Rattle.core.specs.Numbers.Int use signum
+from RattleIntegers.Integer use floor_div, ltb_ℤ, magnitude, neg_ℤ, negsuc, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌*ℤ◌
+from native.Bool use eqb
+from std.Bool use Bool, cond
+from std.Path use ◌≡◌
+
+abbrev pub minus_one : ℤ
+minus_one = negsuc 0
+
+-- ---- Division
+
+-- The quotient rounded down, and what it leaves, which has the sign of `b`. `floor_div` takes a divisor that is
+-- never negative, so the sign of `b` goes to `a`.
+abbrev pub div_floor : ℤ → ℤ → ℤ
+div_floor a b = floor_div (a *ℤ signum b) (magnitude b)
+
+abbrev pub mod_floor : ℤ → ℤ → ℤ
+mod_floor a b = a -ℤ b *ℤ div_floor a b
+
+-- The quotient rounded up.
+abbrev pub div_ceil : ℤ → ℤ → ℤ
+div_ceil a b = neg_ℤ (div_floor (neg_ℤ a) b)
+
+-- ---- Divisors
+
+-- The least common multiple of two natural numbers. Both are 0 when either number is.
+abbrev pub lcm : ℕ → ℕ → ℕ
+lcm a b = a * b / gcd a b
+
+abbrev pub gcd_of : ℤ → ℤ → ℤ
+gcd_of a b = pos (gcd (magnitude a) (magnitude b))
+
+abbrev pub lcm_of : ℤ → ℤ → ℤ
+lcm_of a b = pos (lcm (magnitude a) (magnitude b))
+
+-- Whether `n` is `d` times an integer. Only 0 is a multiple of 0.
+abbrev pub divides : ℤ → ℤ → Bool
+divides d n = cond (eqb (magnitude d) 0) (eqb (magnitude n) 0) (eqb (magnitude n % magnitude d) 0)
+
+-- The multiple of `b` that is nearest to `a` in the direction of `b`'s sign, and the one in the other direction.
+abbrev pub next_multiple : ℤ → ℤ → ℤ
+next_multiple a b = cond (eqb (magnitude (mod_floor a b)) 0) a (a +ℤ (b -ℤ mod_floor a b))
+
+abbrev pub prev_multiple : ℤ → ℤ → ℤ
+prev_multiple a b = a -ℤ mod_floor a b
+
+-- ---- Roots
+
+-- The `n`th root of `a`, rounded toward zero: `|r|^n ≤ |a| < (|r| + 1)^n`, and `r` has the sign of `a`.
+abbrev pub IsRoot : ℕ → ℤ → ℤ → Type 0
+IsRoot n a r =
+    (magnitude r ^ n ≤ magnitude a) × (magnitude a < (magnitude r + 1) ^ n)
+    × (r ≡ cond (ltb_ℤ a (pos 0)) (neg_ℤ (pos (magnitude r))) (pos (magnitude r)))

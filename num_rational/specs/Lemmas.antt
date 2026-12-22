@@ -1,0 +1,11 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the results of the crate's steps are, as fractions.
+
+pub mod Lowest
+pub mod Order
+pub mod Meaning
+pub mod Total
+pub mod Parse
+pub mod Big

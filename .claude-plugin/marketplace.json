@@ -1,0 +1,15 @@
+{
+  "name": "num-rational-rattle",
+  "owner": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "description": "Use num-rational-rattle, proved rational numbers for Rattle: Ratio<i32>, Ratio<i64> and Ratio<i128> in lowest terms, with new, add, sub, mul, div, checked arithmetic, cmp, floor, ceil, round, trunc and fract.",
+  "plugins": [
+    {
+      "name": "num-rational-rattle",
+      "source": "./",
+      "description": "Use num-rational-rattle, proved rational numbers for Rattle: Ratio<i32>, Ratio<i64> and Ratio<i128> in lowest terms, with new, add, sub, mul, div, checked arithmetic, cmp, floor, ceil, round, trunc and fract."
+    }
+  ]
+}

@@ -1,0 +1,967 @@
+// Copyright 2026 The num-rational-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Rational numbers: a numerator and a denominator, kept in lowest terms with a positive denominator.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::cmp::Ordering;
+use std::fmt::{self, Display, Formatter, Write};
+use std::marker::Model;
+
+use num_integer::Integer;
+
+mod big;
+
+pub use big::BigRational;
+
+ghost { from Rattle.core.specs.Traits.Cmp use Equal, Greater, Less };
+ghost { from RattleIntegers.Integer use eqb_ℤ, neg_ℤ };
+ghost { use Rattle.core.specs.Lemmas.Traits.Cmp as orders };
+ghost { use Rattle.core.specs.Lemmas.Traits.PartialCmp as partial_orders };
+ghost { use Rattle.core.specs.Traits.Cmp as order };
+ghost { from Rattle.num_rational.specs.Lemmas.Total use total_order };
+
+/// A numerator and a denominator. `new` and the arithmetic give it in lowest terms, with a positive denominator, as
+/// in the crate. `new_raw` takes any two numbers.
+#[derive(Clone, Copy, Drop)]
+pub struct Ratio<T> {
+    numer: T,
+    denom: T,
+}
+
+impl<T> Model for Ratio<T> {
+    ghost Value = { T × T };
+    ghost Ratio = { λ numer denom. (numer, denom) };
+}
+
+/// Why `from_str` gave no ratio: the text is not one, or its denominator is 0.
+#[derive(Clone, Copy, Drop)]
+pub struct ParseRatioError {
+    zero: bool,
+}
+
+impl ParseRatioError {
+    /// Whether the denominator was 0.
+    pub fn is_zero_denominator(&self) -> bool
+        ensures { result ≡ self.now.zero }
+    {
+        self.zero
+    }
+}
+
+/// A ratio of `i32`.
+pub type Rational32 = Ratio<i32>;
+/// A ratio of `i64`.
+pub type Rational64 = Ratio<i64>;
+
+/// `o`, or `o` the other way round.
+#[inline]
+fn turned(flip: bool, o: Ordering) -> Ordering
+    ensures { result ≡ specs.apply flip o }
+{
+    if flip {
+        match o {
+            Ordering::Less => Ordering::Greater,
+            Ordering::Equal => Ordering::Equal,
+            Ordering::Greater => Ordering::Less,
+        }
+    } else {
+        o
+    }
+}
+
+// The order of two integers.
+macro_rules! order_of {
+    ($x:expr, $y:expr) => {
+        if $x < $y {
+            Ordering::Less
+        } else if $x == $y {
+            Ordering::Equal
+        } else {
+            Ordering::Greater
+        }
+    };
+}
+
+macro_rules! ratio {
+    ($T:ty, $bits:tt) => {
+        impl Ratio<$T> {
+            /// The ratio of `numer` and `denom`, as they are.
+            #[inline]
+            pub fn new_raw(numer: $T, denom: $T) -> Ratio<$T>
+                ensures { result ≡ (numer, denom) }
+            {
+                Ratio { numer, denom }
+            }
+
+            /// The ratio of `numer` and `denom` in lowest terms. It panics if `denom` is 0.
+            pub fn new(numer: $T, denom: $T) -> Ratio<$T>
+                panics_only_if { specs.ReducePanics $bits numer denom }
+                ensures { result ≡ specs.reduce numer denom }
+                ensures lowest { specs.Lowest result × specs.Same result numer denom }
+            {
+                if denom == 0 {
+                    panic!("denominator == 0")
+                }
+                if numer == 0 {
+                    return Ratio { numer: 0, denom: 1 };
+                }
+                if numer == denom {
+                    return Ratio { numer: 1, denom: 1 };
+                }
+                let g = Integer::gcd(&numer, &denom);
+                let n = numer / g;
+                let d = denom / g;
+                if d < 0 {
+                    let a = match n.checked_neg() {
+                        Some(a) => a,
+                        None => panic!("attempt to negate with overflow"),
+                    };
+                    let b = match d.checked_neg() {
+                        Some(b) => b,
+                        None => panic!("attempt to negate with overflow"),
+                    };
+                    Ratio { numer: a, denom: b }
+                } else {
+                    Ratio { numer: n, denom: d }
+                }
+            }
+
+            /// The integer `t`, as `t/1`.
+            #[inline]
+            pub fn from_integer(t: $T) -> Ratio<$T>
+                ensures { result ≡ (t, pos 1) }
+            {
+                Ratio { numer: t, denom: 1 }
+            }
+
+            /// The numerator.
+            #[inline]
+            pub fn numer(&self) -> &$T
+                ensures { result.now ≡ self.now.0 }
+            {
+                &self.numer
+            }
+
+            /// The denominator.
+            #[inline]
+            pub fn denom(&self) -> &$T
+                ensures { result.now ≡ self.now.1 }
+            {
+                &self.denom
+            }
+
+            /// The numerator and the denominator.
+            #[inline]
+            pub fn into_raw(self) -> ($T, $T)
+                ensures { result ≡ self }
+            {
+                (self.numer, self.denom)
+            }
+
+            /// The same ratio in lowest terms. It panics if the denominator is 0.
+            pub fn reduced(&self) -> Ratio<$T>
+                panics_only_if { specs.ReducePanics $bits self.now.0 self.now.1 }
+                ensures { result ≡ specs.reduce self.now.0 self.now.1 }
+                ensures lowest { specs.Lowest result × specs.Same result self.now.0 self.now.1 }
+            {
+                Ratio::<$T>::new(self.numer, self.denom)
+            }
+
+            /// 0.
+            #[inline]
+            pub fn zero() -> Ratio<$T>
+                ensures { result ≡ (pos 0, pos 1) }
+            {
+                Ratio { numer: 0, denom: 1 }
+            }
+
+            /// 1.
+            #[inline]
+            pub fn one() -> Ratio<$T>
+                ensures { result ≡ (pos 1, pos 1) }
+            {
+                Ratio { numer: 1, denom: 1 }
+            }
+
+            /// Whether the numerator is 0.
+            #[inline]
+            pub fn is_zero(&self) -> bool
+                ensures { result ≡ eqb_ℤ self.now.0 (pos 0) }
+            {
+                self.numer == 0
+            }
+
+            /// Whether the numerator and the denominator are equal.
+            #[inline]
+            pub fn is_one(&self) -> bool
+                ensures { result ≡ eqb_ℤ self.now.0 self.now.1 }
+            {
+                self.numer == self.denom
+            }
+
+            /// Whether the denominator is 1.
+            #[inline]
+            pub fn is_integer(&self) -> bool
+                ensures { result ≡ eqb_ℤ self.now.1 (pos 1) }
+            {
+                self.denom == 1
+            }
+
+            /// Whether both parts are positive, or both negative.
+            #[inline]
+            pub fn is_positive(&self) -> bool
+                ensures { result ≡ specs.positive self.now }
+            {
+                (self.numer > 0 && self.denom > 0) || (self.numer < 0 && self.denom < 0)
+            }
+
+            /// Whether one part is positive and the other negative.
+            #[inline]
+            pub fn is_negative(&self) -> bool
+                ensures { result ≡ specs.negative self.now }
+            {
+                (self.numer < 0 && self.denom > 0) || (self.numer > 0 && self.denom < 0)
+            }
+
+            /// The numerator negated. It panics if that is out of range.
+            pub fn neg(self) -> Ratio<$T>
+                panics_only_if { ¬ specs.Fits true $bits (neg_ℤ self.0) }
+                ensures { result ≡ (neg_ℤ self.0, self.1) }
+            {
+                match self.numer.checked_neg() {
+                    Some(n) => Ratio { numer: n, denom: self.denom },
+                    None => panic!("attempt to negate with overflow"),
+                }
+            }
+
+            /// The ratio, negated if it is negative.
+            pub fn abs(&self) -> Ratio<$T>
+                panics_only_if { (specs.negative self.now ≡ true) × ¬ specs.Fits true $bits (neg_ℤ self.now.0) }
+                ensures { result ≡ cond (specs.negative self.now) (neg_ℤ self.now.0, self.now.1) self.now }
+            {
+                if self.is_negative() { self.neg() } else { *self }
+            }
+
+            /// 1, 0 or -1, by the sign.
+            pub fn signum(&self) -> Ratio<$T>
+                ensures {
+                    result ≡ cond (specs.positive self.now) (pos 1, pos 1)
+                      (cond (eqb_ℤ self.now.0 (pos 0)) (pos 0, pos 1) (neg_ℤ (pos 1), pos 1))
+                }
+            {
+                if self.is_positive() {
+                    Ratio { numer: 1, denom: 1 }
+                } else if self.numer == 0 {
+                    Ratio { numer: 0, denom: 1 }
+                } else {
+                    Ratio { numer: -1, denom: 1 }
+                }
+            }
+
+            /// The reciprocal, with the sign on the numerator. It panics if the ratio is 0. Its value is `denom / numer`:
+            /// `recip_meaning` in specs/Lemmas/Meaning.antt.
+            pub fn recip(&self) -> Ratio<$T>
+                panics_only_if { specs.RecipPanics $bits self.now }
+                ensures { result ≡ specs.recip self.now }
+            {
+                if self.numer == 0 {
+                    panic!("division by zero")
+                }
+                if self.numer > 0 {
+                    return Ratio { numer: self.denom, denom: self.numer };
+                }
+                let a = match self.denom.checked_neg() {
+                    Some(a) => a,
+                    None => panic!("attempt to negate with overflow"),
+                };
+                let b = match self.numer.checked_neg() {
+                    Some(b) => b,
+                    None => panic!("attempt to negate with overflow"),
+                };
+                Ratio { numer: a, denom: b }
+            }
+
+            /// The integer part, rounded toward zero, as a ratio: `trunc_meaning` gives its inequalities.
+            pub fn trunc(&self) -> Ratio<$T>
+                panics_only_if { ¬ specs.CanDivide true $bits self.now.0 self.now.1 }
+                ensures { result ≡ specs.trunc self.now }
+            {
+                if self.denom == 0 || (self.denom == -1 && self.numer == <$T>::MIN) {
+                    panic!("attempt to divide with overflow")
+                }
+                Ratio { numer: self.numer / self.denom, denom: 1 }
+            }
+
+            /// The integer part, rounded toward zero.
+            pub fn to_integer(&self) -> $T
+                panics_only_if { ¬ specs.CanDivide true $bits self.now.0 self.now.1 }
+                ensures { result ≡ (specs.trunc self.now).0 }
+            {
+                self.trunc().numer
+            }
+
+            /// What is left after the integer part, with the sign of the numerator.
+            pub fn fract(&self) -> Ratio<$T>
+                panics_only_if { ¬ specs.CanDivide true $bits self.now.0 self.now.1 }
+                ensures { result ≡ specs.fract self.now }
+            {
+                if self.denom == 0 || (self.denom == -1 && self.numer == <$T>::MIN) {
+                    panic!("attempt to calculate the remainder with overflow")
+                }
+                Ratio { numer: self.numer % self.denom, denom: self.denom }
+            }
+
+            /// `x` to the power `k`, by `k` checked steps.
+            fn power_of(x: $T, k: u32) -> $T
+                panics_only_if { specs.PowerPanics $bits x k }
+                ensures { result ≡ specs.power_ℤ x k }
+            {
+                let mut acc: $T = 1;
+                let mut i: u32 = 0;
+                'raise: while i < k {
+                    acc = match acc.checked_mul(x) {
+                        Some(next) => next,
+                        None => panic!("attempt to multiply with overflow"),
+                    };
+                    i += 1;
+                }
+                acc
+            }
+
+            /// The ratio to the power `expon`; for a negative one, the reciprocal's. It panics where that is out of
+            /// range, and for 0 to a negative power.
+            pub fn pow(&self, expon: i32) -> Ratio<$T>
+                panics_only_if { specs.PowPanics $bits self.now expon }
+                ensures { result ≡ specs.pow self.now expon }
+            {
+                let k = expon.unsigned_abs();
+                let base = if expon < 0 { self.recip() } else { *self };
+                Ratio { numer: Ratio::<$T>::power_of(base.numer, k), denom: Ratio::<$T>::power_of(base.denom, k) }
+            }
+
+            /// The sum, in lowest terms. For positive denominators, `add_meaning` in specs/Lemmas/Meaning.antt proves its value.
+            pub fn add(self, rhs: Ratio<$T>) -> Ratio<$T>
+                panics_only_if { specs.AddPanics $bits self rhs }
+                ensures { result ≡ specs.add self rhs }
+            {
+                if self.denom == rhs.denom {
+                    let sum = match self.numer.checked_add(rhs.numer) {
+                        Some(sum) => sum,
+                        None => panic!("attempt to add with overflow"),
+                    };
+                    return Ratio::<$T>::new(sum, rhs.denom);
+                }
+                if self.denom == 0 || rhs.denom == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                let lcm = Integer::lcm(&self.denom, &rhs.denom);
+                let lhs = match self.numer.checked_mul(lcm / self.denom) {
+                    Some(lhs) => lhs,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                let right = match rhs.numer.checked_mul(lcm / rhs.denom) {
+                    Some(right) => right,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                let sum = match lhs.checked_add(right) {
+                    Some(sum) => sum,
+                    None => panic!("attempt to add with overflow"),
+                };
+                Ratio::<$T>::new(sum, lcm)
+            }
+
+            /// The difference, in lowest terms; `sub_meaning` gives its value.
+            pub fn sub(self, rhs: Ratio<$T>) -> Ratio<$T>
+                panics_only_if { specs.SubPanics $bits self rhs }
+                ensures { result ≡ specs.sub self rhs }
+            {
+                if self.denom == rhs.denom {
+                    let difference = match self.numer.checked_sub(rhs.numer) {
+                        Some(difference) => difference,
+                        None => panic!("attempt to subtract with overflow"),
+                    };
+                    return Ratio::<$T>::new(difference, rhs.denom);
+                }
+                if self.denom == 0 || rhs.denom == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                let lcm = Integer::lcm(&self.denom, &rhs.denom);
+                let lhs = match self.numer.checked_mul(lcm / self.denom) {
+                    Some(lhs) => lhs,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                let right = match rhs.numer.checked_mul(lcm / rhs.denom) {
+                    Some(right) => right,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                let difference = match lhs.checked_sub(right) {
+                    Some(difference) => difference,
+                    None => panic!("attempt to subtract with overflow"),
+                };
+                Ratio::<$T>::new(difference, lcm)
+            }
+
+            /// The product, in lowest terms; `mul_meaning` gives its value.
+            pub fn mul(self, rhs: Ratio<$T>) -> Ratio<$T>
+                panics_only_if { specs.MulPanics $bits self rhs }
+                ensures { result ≡ specs.mul self rhs }
+            {
+                let ad = Integer::gcd(&self.numer, &rhs.denom);
+                let bc = Integer::gcd(&self.denom, &rhs.numer);
+                if ad == 0 || bc == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                let numer = match (self.numer / ad).checked_mul(rhs.numer / bc) {
+                    Some(numer) => numer,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                let denom = match (self.denom / bc).checked_mul(rhs.denom / ad) {
+                    Some(denom) => denom,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                Ratio::<$T>::new(numer, denom)
+            }
+
+            /// The quotient, in lowest terms. It panics if `rhs` is 0. `div_meaning` gives its value.
+            pub fn div(self, rhs: Ratio<$T>) -> Ratio<$T>
+                panics_only_if { specs.DivPanics $bits self rhs }
+                ensures { result ≡ specs.div self rhs }
+            {
+                let ac = Integer::gcd(&self.numer, &rhs.numer);
+                let bd = Integer::gcd(&self.denom, &rhs.denom);
+                if ac == 0 || bd == 0 {
+                    panic!("attempt to divide by zero")
+                }
+                let numer = match (self.numer / ac).checked_mul(rhs.denom / bd) {
+                    Some(numer) => numer,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                let denom = match (self.denom / bd).checked_mul(rhs.numer / ac) {
+                    Some(denom) => denom,
+                    None => panic!("attempt to multiply with overflow"),
+                };
+                Ratio::<$T>::new(numer, denom)
+            }
+
+            /// The order of two ratios, as the crate finds it: by the numerators if the denominators are equal, by the
+            /// denominators if the numerators are, else by the integer parts rounded down, then by the reciprocals of
+            /// what is left, the other way round. For positive denominators that is the order of `numer * other.denom`
+            /// and `other.numer * denom`: `cmp_meaning` in specs/Lemmas/Meaning.antt.
+            pub fn cmp(&self, other: &Ratio<$T>) -> Ordering
+                panics_only_if { specs.CmpPanics $bits (specs.steps self.now other.now) self.now other.now }
+                ensures { result ≡ specs.cmp (specs.steps self.now other.now) self.now other.now }
+            {
+                let mut a = self.numer;
+                let mut b = self.denom;
+                let mut c = other.numer;
+                let mut d = other.denom;
+                let mut flip = false;
+                'steps: loop {
+                    if b == d {
+                        return turned(flip, turned(b < 0, order_of!(a, c)));
+                    }
+                    if a == c {
+                        if a == 0 {
+                            return turned(flip, Ordering::Equal);
+                        }
+                        return turned(flip, turned(a >= 0, order_of!(b, d)));
+                    }
+                    if b == 0 {
+                        panic!("attempt to divide by zero");
+                    }
+                    if d == 0 {
+                        panic!("attempt to divide by zero");
+                    }
+                    let (a_int, a_rem) = Integer::div_mod_floor(&a, &b);
+                    let (c_int, c_rem) = Integer::div_mod_floor(&c, &d);
+                    if a_int != c_int {
+                        return turned(flip, order_of!(a_int, c_int));
+                    }
+                    if a_rem == 0 && c_rem == 0 {
+                        return turned(flip, Ordering::Equal);
+                    }
+                    if a_rem == 0 {
+                        return turned(flip, Ordering::Less);
+                    }
+                    if c_rem == 0 {
+                        return turned(flip, Ordering::Greater);
+                    }
+                    a = b;
+                    b = a_rem;
+                    c = d;
+                    d = c_rem;
+                    flip = !flip;
+                }
+            }
+
+            /// Whether the two are equal in value.
+            pub fn eq(&self, other: &Ratio<$T>) -> bool
+                panics_only_if { specs.CmpPanics $bits (specs.steps self.now other.now) self.now other.now }
+                ensures { result ≡ specs.is_equal (specs.cmp (specs.steps self.now other.now) self.now other.now) }
+            {
+                match self.cmp(other) {
+                    Ordering::Equal => true,
+                    _ => false,
+                }
+            }
+
+            /// Whether `self` is less than `other`.
+            pub fn lt(&self, other: &Ratio<$T>) -> bool
+                panics_only_if { specs.CmpPanics $bits (specs.steps self.now other.now) self.now other.now }
+                ensures { result ≡ specs.is_less (specs.cmp (specs.steps self.now other.now) self.now other.now) }
+            {
+                match self.cmp(other) {
+                    Ordering::Less => true,
+                    _ => false,
+                }
+            }
+
+            /// Rounded down: the `q` with `q * denom ≤ numer < (q + 1) * denom`, by `floor_meaning`.
+            pub fn floor(&self) -> Ratio<$T>
+                panics_only_if { specs.FloorPanics $bits self.now }
+                ensures { result ≡ specs.floor self.now }
+            {
+                let zero = Ratio::<$T>::zero();
+                if self.lt(&zero) {
+                    let t = match self.numer.checked_sub(self.denom) {
+                        Some(t) => t,
+                        None => panic!("attempt to subtract with overflow"),
+                    };
+                    let u = match t.checked_add(1) {
+                        Some(u) => u,
+                        None => panic!("attempt to add with overflow"),
+                    };
+                    if self.denom == 0 || (self.denom == -1 && u == <$T>::MIN) {
+                        panic!("attempt to divide with overflow")
+                    }
+                    Ratio { numer: u / self.denom, denom: 1 }
+                } else {
+                    if self.denom == 0 || (self.denom == -1 && self.numer == <$T>::MIN) {
+                        panic!("attempt to divide with overflow")
+                    }
+                    Ratio { numer: self.numer / self.denom, denom: 1 }
+                }
+            }
+
+            /// Rounded up: the `q` with `(q - 1) * denom < numer ≤ q * denom`, by `ceil_meaning`.
+            pub fn ceil(&self) -> Ratio<$T>
+                panics_only_if { specs.CeilPanics $bits self.now }
+                ensures { result ≡ specs.ceil self.now }
+            {
+                let zero = Ratio::<$T>::zero();
+                if self.lt(&zero) {
+                    if self.denom == 0 || (self.denom == -1 && self.numer == <$T>::MIN) {
+                        panic!("attempt to divide with overflow")
+                    }
+                    Ratio { numer: self.numer / self.denom, denom: 1 }
+                } else {
+                    let t = match self.numer.checked_add(self.denom) {
+                        Some(t) => t,
+                        None => panic!("attempt to add with overflow"),
+                    };
+                    let u = match t.checked_sub(1) {
+                        Some(u) => u,
+                        None => panic!("attempt to subtract with overflow"),
+                    };
+                    if self.denom == 0 || (self.denom == -1 && u == <$T>::MIN) {
+                        panic!("attempt to divide with overflow")
+                    }
+                    Ratio { numer: u / self.denom, denom: 1 }
+                }
+            }
+
+            /// Rounded to the nearest integer, halves away from zero, by `round_meaning`.
+            pub fn round(&self) -> Ratio<$T>
+                panics_only_if { specs.RoundPanics $bits self.now }
+                ensures { result ≡ specs.round self.now }
+            {
+                let zero = Ratio::<$T>::zero();
+                let mut fractional = self.fract();
+                if fractional.lt(&zero) {
+                    fractional = zero.sub(fractional);
+                }
+                let half = fractional.denom / 2;
+                let half_or_larger = if fractional.denom % 2 == 0 {
+                    fractional.numer >= half
+                } else {
+                    match half.checked_add(1) {
+                        Some(h) => fractional.numer >= h,
+                        None => panic!("attempt to add with overflow"),
+                    }
+                };
+                if half_or_larger {
+                    if self.lt(&zero) {
+                        self.trunc().sub(Ratio::<$T>::one())
+                    } else {
+                        self.trunc().add(Ratio::<$T>::one())
+                    }
+                } else {
+                    self.trunc()
+                }
+            }
+
+            /// The sum, or `None` where a step overflows.
+            pub fn checked_add(&self, rhs: &Ratio<$T>) -> Option<Ratio<$T>>
+                panics_only_if { specs.CheckedJoinPanics $bits (λ x y. x +ℤ y) self.now rhs.now }
+                ensures { result ≡ specs.checked_join $bits (λ x y. x +ℤ y) self.now rhs.now }
+            {
+                let gcd = Integer::gcd(&self.denom, &rhs.denom);
+                if gcd == 0 || (gcd == -1 && self.denom == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let lcm = match (self.denom / gcd).checked_mul(rhs.denom) {
+                    Some(lcm) => lcm,
+                    None => return None,
+                };
+                if self.denom == 0 || (self.denom == -1 && lcm == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let lhs = match (lcm / self.denom).checked_mul(self.numer) {
+                    Some(lhs) => lhs,
+                    None => return None,
+                };
+                if rhs.denom == 0 || (rhs.denom == -1 && lcm == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let right = match (lcm / rhs.denom).checked_mul(rhs.numer) {
+                    Some(right) => right,
+                    None => return None,
+                };
+                match lhs.checked_add(right) {
+                    Some(sum) => Some(Ratio::<$T>::new(sum, lcm)),
+                    None => None,
+                }
+            }
+
+            /// The difference, or `None` where a step overflows.
+            pub fn checked_sub(&self, rhs: &Ratio<$T>) -> Option<Ratio<$T>>
+                panics_only_if { specs.CheckedJoinPanics $bits (λ x y. x -ℤ y) self.now rhs.now }
+                ensures { result ≡ specs.checked_join $bits (λ x y. x -ℤ y) self.now rhs.now }
+            {
+                let gcd = Integer::gcd(&self.denom, &rhs.denom);
+                if gcd == 0 || (gcd == -1 && self.denom == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let lcm = match (self.denom / gcd).checked_mul(rhs.denom) {
+                    Some(lcm) => lcm,
+                    None => return None,
+                };
+                if self.denom == 0 || (self.denom == -1 && lcm == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let lhs = match (lcm / self.denom).checked_mul(self.numer) {
+                    Some(lhs) => lhs,
+                    None => return None,
+                };
+                if rhs.denom == 0 || (rhs.denom == -1 && lcm == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let right = match (lcm / rhs.denom).checked_mul(rhs.numer) {
+                    Some(right) => right,
+                    None => return None,
+                };
+                match lhs.checked_sub(right) {
+                    Some(difference) => Some(Ratio::<$T>::new(difference, lcm)),
+                    None => None,
+                }
+            }
+
+            /// The product, or `None` where a step overflows.
+            pub fn checked_mul(&self, rhs: &Ratio<$T>) -> Option<Ratio<$T>>
+                panics_only_if { specs.CheckedCrossedPanics $bits self.now.0 self.now.1 rhs.now.0 rhs.now.1 }
+                ensures { result ≡ specs.checked_crossed $bits self.now.0 self.now.1 rhs.now.0 rhs.now.1 }
+            {
+                let ad = Integer::gcd(&self.numer, &rhs.denom);
+                let bc = Integer::gcd(&self.denom, &rhs.numer);
+                if ad == 0 || (ad == -1 && self.numer == <$T>::MIN) || bc == 0 || (bc == -1 && rhs.numer == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let numer = match (self.numer / ad).checked_mul(rhs.numer / bc) {
+                    Some(numer) => numer,
+                    None => return None,
+                };
+                if (bc == -1 && self.denom == <$T>::MIN) || (ad == -1 && rhs.denom == <$T>::MIN) {
+                    panic!("attempt to divide with overflow")
+                }
+                match (self.denom / bc).checked_mul(rhs.denom / ad) {
+                    Some(denom) => Some(Ratio::<$T>::new(numer, denom)),
+                    None => None,
+                }
+            }
+
+            /// The quotient, or `None` where `rhs` is 0 or a step overflows.
+            pub fn checked_div(&self, rhs: &Ratio<$T>) -> Option<Ratio<$T>>
+                panics_only_if { specs.CheckedDivPanics $bits self.now rhs.now }
+                ensures { result ≡ specs.checked_div $bits self.now rhs.now }
+            {
+                if rhs.numer == 0 {
+                    return None;
+                }
+                if self.denom == rhs.denom {
+                    return Ratio::<$T>::checked_reduce(self.numer, rhs.numer);
+                }
+                if self.numer == rhs.numer {
+                    return Ratio::<$T>::checked_reduce(rhs.denom, self.denom);
+                }
+                let ac = Integer::gcd(&self.numer, &rhs.numer);
+                let bd = Integer::gcd(&self.denom, &rhs.denom);
+                if ac == 0 || (ac == -1 && self.numer == <$T>::MIN) || bd == 0 || (bd == -1 && rhs.denom == <$T>::MIN) {
+                    panic!("attempt to divide by zero")
+                }
+                let n = match (self.numer / ac).checked_mul(rhs.denom / bd) {
+                    Some(n) => n,
+                    None => return None,
+                };
+                if (bd == -1 && self.denom == <$T>::MIN) || (ac == -1 && rhs.numer == <$T>::MIN) {
+                    panic!("attempt to divide with overflow")
+                }
+                let m = match (self.denom / bd).checked_mul(rhs.numer / ac) {
+                    Some(m) => m,
+                    None => return None,
+                };
+                Ratio::<$T>::checked_reduce(n, m)
+            }
+
+            /// `numer / denom` in lowest terms, as `checked_div` makes it: `None` where `denom` is 0, or where negating
+            /// the parts overflows.
+            fn checked_reduce(numer: $T, denom: $T) -> Option<Ratio<$T>>
+                ensures { result ≡ specs.checked_reduce $bits numer denom }
+            {
+                if denom == 0 {
+                    return None;
+                }
+                if numer == 0 {
+                    return Some(Ratio { numer: 0, denom: 1 });
+                }
+                if numer == denom {
+                    return Some(Ratio { numer: 1, denom: 1 });
+                }
+                let g = Integer::gcd(&numer, &denom);
+                let n = numer / g;
+                let d = denom / g;
+                if d < 0 {
+                    let a = match n.checked_neg() {
+                        Some(a) => a,
+                        None => return None,
+                    };
+                    let b = match d.checked_neg() {
+                        Some(b) => b,
+                        None => return None,
+                    };
+                    Some(Ratio { numer: a, denom: b })
+                } else {
+                    Some(Ratio { numer: n, denom: d })
+                }
+            }
+        }
+    };
+}
+
+// `a + b` and the other operators, also with an integer on the right, and `+=` and the others. Each is the method
+// of the same name, so it gives the same and panics in the same cases.
+macro_rules! operator {
+    ($T:ty, $bits:tt, $Trait:ident, $method:ident, $Assign:ident, $assign:ident, $spec:path, $Panics:path) => {
+        impl core::ops::$Trait for Ratio<$T> {
+            type Output = Ratio<$T>;
+
+            ghost gives = { λ a b result. result ≡ $spec a b };
+
+            #[inline]
+            fn $method(self, rhs: Ratio<$T>) -> Ratio<$T>
+                panics_only_if { $Panics $bits self rhs }
+            {
+                Ratio::<$T>::$method(self, rhs)
+            }
+        }
+
+        impl core::ops::$Trait<$T> for Ratio<$T> {
+            type Output = Ratio<$T>;
+
+            ghost gives = { λ a b result. result ≡ $spec a (b, pos 1) };
+
+            #[inline]
+            fn $method(self, rhs: $T) -> Ratio<$T>
+                panics_only_if { $Panics $bits self (rhs, pos 1) }
+            {
+                Ratio::<$T>::$method(self, Ratio::<$T>::from_integer(rhs))
+            }
+        }
+
+        impl core::ops::$Assign for Ratio<$T> {
+            ghost gives = { λ before other after. after ≡ $spec before other };
+
+            #[inline]
+            fn $assign(&mut self, rhs: Ratio<$T>)
+                panics_only_if { $Panics $bits self.old rhs }
+            {
+                *self = Ratio::<$T>::$method(*self, rhs);
+            }
+        }
+
+        impl core::ops::$Assign<$T> for Ratio<$T> {
+            ghost gives = { λ before other after. after ≡ $spec before (other, pos 1) };
+
+            #[inline]
+            fn $assign(&mut self, rhs: $T)
+                panics_only_if { $Panics $bits self.old (rhs, pos 1) }
+            {
+                *self = Ratio::<$T>::$method(*self, Ratio::<$T>::from_integer(rhs));
+            }
+        }
+    };
+}
+
+// `-a`, `==`, `<` and sorting. The order is the crate's for ratios with a positive denominator; one that `new_raw`
+// made with a denominator of 0 or less comes after all others, and is equal to every other such.
+macro_rules! traits {
+    ($T:ty, $bits:tt) => {
+        operator!($T, $bits, Add, add, AddAssign, add_assign, specs::add, specs::AddPanics);
+        operator!($T, $bits, Sub, sub, SubAssign, sub_assign, specs::sub, specs::SubPanics);
+        operator!($T, $bits, Mul, mul, MulAssign, mul_assign, specs::mul, specs::MulPanics);
+        operator!($T, $bits, Div, div, DivAssign, div_assign, specs::div, specs::DivPanics);
+
+        impl core::ops::Neg for Ratio<$T> {
+            type Output = Ratio<$T>;
+
+            ghost gives = { λ a result. result ≡ (neg_ℤ a.0, a.1) };
+
+            #[inline]
+            fn neg(self) -> Ratio<$T>
+                panics_only_if { ¬ specs.Fits true $bits (neg_ℤ self.0) }
+            {
+                Ratio::<$T>::neg(self)
+            }
+        }
+
+        impl PartialEq for Ratio<$T> {
+            ghost eq = { λ x y. order.is_eq (specs.total_cmp x y) };
+            ghost laws = { partial_orders.of_ties total_order };
+
+            #[inline]
+            fn eq(&self, other: &Ratio<$T>) -> bool
+                panics_only_if { specs.TotalPanics $bits self.now other.now }
+            {
+                match Ord::cmp(self, other) {
+                    Ordering::Equal => true,
+                    _ => false,
+                }
+            }
+        }
+
+        impl Eq for Ratio<$T> {
+            ghost laws = { orders.ties total_order };
+        }
+
+        impl PartialOrd for Ratio<$T> {
+            ghost partial_cmp = { λ x y. Some (specs.total_cmp x y) };
+            ghost laws = { partial_orders.of_total total_order };
+
+            #[inline]
+            fn partial_cmp(&self, other: &Ratio<$T>) -> Option<Ordering>
+                panics_only_if { specs.TotalPanics $bits self.now other.now }
+            {
+                Some(Ord::cmp(self, other))
+            }
+        }
+
+        impl Display for Ratio<$T> {
+            ghost shows = { λ r. Some λ bytes. bytes ≡ specs.ratio_text r };
+
+            fn fmt_to<W: Write>(&self, f: &mut Formatter<'_, W>) -> fmt::Result {
+                if self.denom == 1 {
+                    write!(f, "{}", self.numer)
+                } else {
+                    write!(f, "{}/{}", self.numer, self.denom)
+                }
+            }
+
+            fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+                self.fmt_to(f)
+            }
+        }
+
+        impl Ord for Ratio<$T> {
+            ghost cmp = { specs.total_cmp };
+            ghost total = { total_order };
+            ghost matches_partial_cmp = { λ _ _. refl };
+            ghost matches_eq = { λ _ _. refl };
+
+            fn cmp(&self, other: &Ratio<$T>) -> Ordering
+                panics_only_if { specs.TotalPanics $bits self.now other.now }
+            {
+                if self.denom > 0 {
+                    if other.denom > 0 {
+                        Ratio::<$T>::cmp(self, other)
+                    } else {
+                        Ordering::Less
+                    }
+                } else if other.denom > 0 {
+                    Ordering::Greater
+                } else {
+                    Ordering::Equal
+                }
+            }
+        }
+    };
+}
+
+// `"3/4".parse()` and `"-5".parse()`, as in the crate: the text up to the first `/` and the text after it are each
+// an integer. There is no `FromStr` for `i128` yet, so none for its ratio.
+macro_rules! parse {
+    ($T:ty, $bits:tt, $max:tt) => {
+        impl std::str::FromStr for Ratio<$T> {
+            type Err = ParseRatioError;
+
+            ghost from_str_gives = {
+                λ text result. specs.ParsesRatio $max text result × specs.ErrorSays (λ e. e.zero) $max text result
+            };
+
+            fn from_str(text: &str) -> Result<Ratio<$T>, ParseRatioError>
+                panics_only_if { specs.ParseRatioPanics $bits $max text.now }
+            {
+                let bytes = text.as_bytes();
+                let mut i: usize = 0;
+                'find: while i < bytes.len() {
+                    if bytes[i] == b'/' {
+                        break;
+                    }
+                    i += 1;
+                }
+                if i == bytes.len() {
+                    return match text.parse::<$T>() {
+                        Ok(n) => Ok(Ratio::<$T>::from_integer(n)),
+                        Err(_) => Err(ParseRatioError { zero: false }),
+                    };
+                }
+                let (left, _) = text.split_at(i);
+                let (_, right) = text.split_at(i + 1);
+                let n = match left.parse::<$T>() {
+                    Ok(n) => n,
+                    Err(_) => return Err(ParseRatioError { zero: false }),
+                };
+                let d = match right.parse::<$T>() {
+                    Ok(d) => d,
+                    Err(_) => return Err(ParseRatioError { zero: false }),
+                };
+                if d == 0 {
+                    return Err(ParseRatioError { zero: true });
+                }
+                Ok(Ratio::<$T>::new(n, d))
+            }
+        }
+    };
+}
+
+ratio!(i64, 64);
+ratio!(i32, 32);
+ratio!(i128, 128);
+
+traits!(i64, 64);
+traits!(i32, 32);
+traits!(i128, 128);
+
+parse!(i64, 64, 9223372036854775807);
+parse!(i32, 32, 2147483647);

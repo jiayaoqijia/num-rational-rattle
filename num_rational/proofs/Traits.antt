@@ -1,0 +1,153 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- `Ord::cmp` by its four cases: the crate's `cmp` for two proper ratios, else improper ones last.
+from RattleGenerated.Prelude use ThisTarget
+mod Traits {𝓁} ⦃this_target : ThisTarget⦄ where
+
+use Rattle.num_rational.crate.needs {𝓁} as needs
+from Rattle.num_rational.specs.Lemmas.Total use total_both, total_left, total_neither, total_right
+from RattleGenerated.Prelude use inl, inr
+from RattleIntegers.Integer use pos, ◌<ℤ◌, ◌≤ℤ◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.std.contracts use string-String-read-Hidden
+from Rattle.std.specs.Lemmas.Fmt use weakened
+from std.List use append-nil, append_assoc
+
+-- ---- i64
+
+pub impl-Ord-for-Ratio-i64-cmp-returns : needs.impl-Ord-for-Ratio-i64-cmp-returns-goal
+impl-Ord-for-Ratio-i64-cmp-returns known =
+    let a = known.args.self!.now in
+    let b = known.args.other!.now in
+    let s = known.fields_of-self!.is in
+    let o = known.fields_of-other!.is in
+    elim known.if-denom-gt0.branch [
+      inl way ↦
+        let pa = subst (λ it. pos 0 <ℤ it.1) (sym s) way.if-denom-gt0.is in
+        elim way.if-denom-gt0-then-denom-gt0.branch [
+          inl w ↦
+            let pb = subst (λ it. pos 0 <ℤ it.1) (sym o) w.if-denom-gt0-then-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ w.cmp.ensures.value ∙ sym (total_both a b pa pb)
+        | inr w ↦
+            let nb = subst (λ it. it.1 ≤ℤ pos 0) (sym o) w.if-denom-gt0-then-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_left a b pa nb)
+        ]
+    | inr way ↦
+        let na = subst (λ it. it.1 ≤ℤ pos 0) (sym s) way.if-denom-gt0.is in
+        elim way.if-denom-gt0-else-denom-gt0.branch [
+          inl w ↦
+            let pb = subst (λ it. pos 0 <ℤ it.1) (sym o) w.if-denom-gt0-else-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_right a b na pb)
+        | inr w ↦
+            let nb = subst (λ it. it.1 ≤ℤ pos 0) (sym o) w.if-denom-gt0-else-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_neither a b na nb)
+        ]
+    ]
+
+-- ---- i32
+
+pub impl-Ord-for-Ratio-i32-cmp-returns : needs.impl-Ord-for-Ratio-i32-cmp-returns-goal
+impl-Ord-for-Ratio-i32-cmp-returns known =
+    let a = known.args.self!.now in
+    let b = known.args.other!.now in
+    let s = known.fields_of-self!.is in
+    let o = known.fields_of-other!.is in
+    elim known.if-denom-gt0.branch [
+      inl way ↦
+        let pa = subst (λ it. pos 0 <ℤ it.1) (sym s) way.if-denom-gt0.is in
+        elim way.if-denom-gt0-then-denom-gt0.branch [
+          inl w ↦
+            let pb = subst (λ it. pos 0 <ℤ it.1) (sym o) w.if-denom-gt0-then-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ w.cmp.ensures.value ∙ sym (total_both a b pa pb)
+        | inr w ↦
+            let nb = subst (λ it. it.1 ≤ℤ pos 0) (sym o) w.if-denom-gt0-then-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_left a b pa nb)
+        ]
+    | inr way ↦
+        let na = subst (λ it. it.1 ≤ℤ pos 0) (sym s) way.if-denom-gt0.is in
+        elim way.if-denom-gt0-else-denom-gt0.branch [
+          inl w ↦
+            let pb = subst (λ it. pos 0 <ℤ it.1) (sym o) w.if-denom-gt0-else-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_right a b na pb)
+        | inr w ↦
+            let nb = subst (λ it. it.1 ≤ℤ pos 0) (sym o) w.if-denom-gt0-else-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_neither a b na nb)
+        ]
+    ]
+
+-- ---- i128
+
+pub impl-Ord-for-Ratio-i128-cmp-returns : needs.impl-Ord-for-Ratio-i128-cmp-returns-goal
+impl-Ord-for-Ratio-i128-cmp-returns known =
+    let a = known.args.self!.now in
+    let b = known.args.other!.now in
+    let s = known.fields_of-self!.is in
+    let o = known.fields_of-other!.is in
+    elim known.if-denom-gt0.branch [
+      inl way ↦
+        let pa = subst (λ it. pos 0 <ℤ it.1) (sym s) way.if-denom-gt0.is in
+        elim way.if-denom-gt0-then-denom-gt0.branch [
+          inl w ↦
+            let pb = subst (λ it. pos 0 <ℤ it.1) (sym o) w.if-denom-gt0-then-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ w.cmp.ensures.value ∙ sym (total_both a b pa pb)
+        | inr w ↦
+            let nb = subst (λ it. it.1 ≤ℤ pos 0) (sym o) w.if-denom-gt0-then-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_left a b pa nb)
+        ]
+    | inr way ↦
+        let na = subst (λ it. it.1 ≤ℤ pos 0) (sym s) way.if-denom-gt0.is in
+        elim way.if-denom-gt0-else-denom-gt0.branch [
+          inl w ↦
+            let pb = subst (λ it. pos 0 <ℤ it.1) (sym o) w.if-denom-gt0-else-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_right a b na pb)
+        | inr w ↦
+            let nb = subst (λ it. it.1 ≤ℤ pos 0) (sym o) w.if-denom-gt0-else-denom-gt0.is in
+            way.value-is ∙ w.value-is ∙ sym (total_neither a b na nb)
+        ]
+    ]
+
+pub impl-Display-for-Ratio-i64-fmt_to-returns :
+    ⦃assumed : string-String-read-Hidden {𝓁}⦄ → needs.impl-Display-for-Ratio-i64-fmt_to-returns-goal
+impl-Display-for-Ratio-i64-fmt_to-returns _ known =
+    let s = known.fields_of-self!.is in
+    elim known.if-denom-eq1.branch [
+      inl way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, way.if-denom-eq1.is, append-nil, append_assoc)))
+    | inr way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt-else-denom-eq1.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, way.if-denom-eq1.is, append-nil, append_assoc)))
+    ]
+
+pub impl-Display-for-Ratio-i32-fmt_to-returns :
+    ⦃assumed : string-String-read-Hidden {𝓁}⦄ → needs.impl-Display-for-Ratio-i32-fmt_to-returns-goal
+impl-Display-for-Ratio-i32-fmt_to-returns _ known =
+    let s = known.fields_of-self!.is in
+    elim known.if-denom-eq1.branch [
+      inl way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, way.if-denom-eq1.is, append-nil, append_assoc)))
+    | inr way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt-else-denom-eq1.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, way.if-denom-eq1.is, append-nil, append_assoc)))
+    ]
+
+pub impl-Display-for-Ratio-i128-fmt_to-returns :
+    ⦃assumed : string-String-read-Hidden {𝓁}⦄ → needs.impl-Display-for-Ratio-i128-fmt_to-returns-goal
+impl-Display-for-Ratio-i128-fmt_to-returns _ known =
+    let s = known.fields_of-self!.is in
+    elim known.if-denom-eq1.branch [
+      inl way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, way.if-denom-eq1.is, append-nil, append_assoc)))
+    | inr way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt-else-denom-eq1.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, way.if-denom-eq1.is, append-nil, append_assoc)))
+    ]

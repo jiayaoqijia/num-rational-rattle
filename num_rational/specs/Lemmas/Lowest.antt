@@ -1,0 +1,79 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Dividing both parts by their gcd gives lowest terms with the same value.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌, ◌∣◌
+from native.Gcd use Coprime-div-gcd, Coprime-iff_gcd-eq-one, gcd, gcd-dvd_left, gcd-dvd_right
+from native.Nat use div-add-mod, dvd_iff_mod-eq-zero, le_of_dvd, mul_assoc, mul_comm
+from Rattle.num_integer.specs use gcd_of
+from Rattle.num_integer.specs.Lemmas.Divisors use gcd_more, gcd_of_zero, gcd_same
+from Rattle.num_rational.specs use Lowest, Same, settle
+from RattleIntegers.Integer use
+    eqb_ℤ, ltb_ℤ, magnitude, neg_ℤ, negative, negative_part, negsuc, pos, positive_part, ℤ, ◌*ℤ◌, ◌/ℤ◌, ◌<ℤ◌,
+    ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use integers, negative_part-div, positive_part-div
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr, ◌⊎◌
+from Rattle.num_traits.specs use Fits
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- A number is its quotient by a divisor, times the divisor.
+pub exact : (a g : ℕ) → g ∣ a → a / g * g ≡ a
+exact a g divides =
+    let rest : a % g ≡ 0 = (dvd_iff_mod-eq-zero g).0 divides in
+    let whole = div-add-mod a g in
+    omega only (whole, rest, mul_comm (a / g) g)
+
+-- The parts divided by their gcd.
+pub parts : (a b : ℕ) → 0 < a → 0 < b
+    → (a / gcd a b * gcd a b ≡ a) × (b / gcd a b * gcd a b ≡ b) × (gcd (a / gcd a b) (b / gcd a b) ≡ 1)
+      × (0 < a / gcd a b) × (0 < b / gcd a b) × (a / gcd a b * b ≡ a * (b / gcd a b))
+parts a b more_a more_b =
+    let g = gcd a b in
+    let ea : a / g * g ≡ a = exact a g (gcd-dvd_left a b) in
+    let eb : b / g * g ≡ b = exact b g (gcd-dvd_right a b) in
+    let coprime : gcd (a / g) (b / g) ≡ 1 = (Coprime-iff_gcd-eq-one (a / g) (b / g)).0 (Coprime-div-gcd a b more_b) in
+    let some_a : 0 < a / g = grind (ea, more_a) in
+    let some_b : 0 < b / g = grind (eb, more_b) in
+    let cross : a / g * b ≡ a * (b / g) =
+      ap (λ it. a / g * it) (sym eb) ∙ ap (λ it. a / g * it) (mul_comm (b / g) g)
+      ∙ sym (mul_assoc (a / g) g (b / g)) ∙ ap (λ it. it * (b / g)) ea in
+    (ea, eb, coprime, some_a, some_b, cross)
+
+-- The gcd of two integers, the first not 0, is positive.
+pub gcd_of_positive : (n d : ℤ) → ¬ (n ≡ pos 0) → pos 0 <ℤ gcd_of n d
+gcd_of_positive n d nonzero = grind (integers, gcd_more (magnitude n) (magnitude d) (grind (integers, nonzero)))
+
+-- The gcd is at most the size of each part that isn't 0.
+pub gcd_of_below : (n d : ℤ) → ¬ (n ≡ pos 0) → ¬ (d ≡ pos 0)
+    → (gcd (magnitude n) (magnitude d) ≤ magnitude n) × (gcd (magnitude n) (magnitude d) ≤ magnitude d)
+gcd_of_below n d some_n some_d =
+    (le_of_dvd (grind (integers, some_n)) (gcd-dvd_left (magnitude n) (magnitude d)),
+      le_of_dvd (grind (integers, some_d)) (gcd-dvd_right (magnitude n) (magnitude d)))
+
+-- Both parts divided by their gcd, the denominator made positive.
+pub reduce_general : (n d : ℤ) → ¬ (n ≡ pos 0) → ¬ (d ≡ pos 0)
+    → Lowest (settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d)) × Same (settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d)) n d
+reduce_general n d some_n some_d =
+    let a = magnitude n in
+    let b = magnitude d in
+    let p = parts a b (grind (integers, some_n)) (grind (integers, some_d)) in
+    grind (integers, p, positive_part-div, negative_part-div)
+
+-- 0/1 and 1/1.
+pub lowest_zero : (d : ℤ) → Lowest (pos 0, pos 1) × Same (pos 0, pos 1) (pos 0) d
+lowest_zero d = grind (integers, gcd_of_zero 1)
+
+pub lowest_one : (d : ℤ) → Lowest (pos 1, pos 1) × Same (pos 1, pos 1) d d
+lowest_one d = grind (integers, gcd_same 1)
+
+-- The gcd of two parts that aren't 0 and aren't equal is in range: only the least value has the size 2^(bits - 1).
+pub gcd_fits : (bits : ℕ) (n d : ℤ)
+    → negsuc (2 ^ (bits - 1) - 1) ≤ℤ n → n ≤ℤ pos (2 ^ (bits - 1) - 1)
+    → negsuc (2 ^ (bits - 1) - 1) ≤ℤ d → d ≤ℤ pos (2 ^ (bits - 1) - 1)
+    → ¬ (n ≡ pos 0) → ¬ (d ≡ pos 0) → ¬ (n ≡ d)
+    → (negsuc (2 ^ (bits - 1) - 1) ≤ℤ gcd_of n d) × (gcd_of n d ≤ℤ pos (2 ^ (bits - 1) - 1))
+gcd_fits bits n d n_low n_high d_low d_high some_n some_d apart =
+    let below = gcd_of_below n d some_n some_d in
+    grind (integers, below)

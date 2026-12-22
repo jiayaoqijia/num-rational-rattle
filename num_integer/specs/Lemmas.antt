@@ -1,0 +1,8 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Facts that the proofs use.
+
+pub mod Divisors
+pub mod Floors
+pub mod Powers

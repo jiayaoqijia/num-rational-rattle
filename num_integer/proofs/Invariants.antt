@@ -1,0 +1,57 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What each loop keeps.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.num_integer.crate.given use
+    divisors-gcd_u64-given, divisors-gcd_u128-given, roots-power_at_most_u64-given, roots-power_at_most_u128-given,
+    roots-root_u64-given, roots-root_u128-given
+from Rattle.num_integer.specs use gcd
+from native.Bool use ltb
+from std.Bool use cond
+from std.Path use ◌≡◌
+
+abbrev pub divisors-gcd_u64 {𝓁} : divisors-gcd_u64-given {𝓁, _}
+divisors-gcd_u64 = record {
+  loop-m = λ now. (now.m % 2 ≡ 1) × (now.n % 2 ≡ 1) × (0 < now.m) × (0 < now.n)
+      × (gcd now.m now.n * 2 ^ (cond (ltb now.i now.j) now.i now.j) ≡ gcd now.args.a now.args.b)
+      × (now.i < 64) × (now.j < 64);
+  loop-m-measure = λ now. now.m + now.n;
+}
+
+abbrev pub divisors-gcd_u128 {𝓁} : divisors-gcd_u128-given {𝓁, _}
+divisors-gcd_u128 = record {
+  loop-m = λ now. (now.m % 2 ≡ 1) × (now.n % 2 ≡ 1) × (0 < now.m) × (0 < now.n)
+      × (gcd now.m now.n * 2 ^ (cond (ltb now.i now.j) now.i now.j) ≡ gcd now.args.a now.args.b)
+      × (now.i < 128) × (now.j < 128);
+  loop-m-measure = λ now. now.m + now.n;
+}
+
+abbrev pub roots-power_at_most_u64 {𝓁} : roots-power_at_most_u64-given {𝓁, _}
+roots-power_at_most_u64 = record {
+  loop-k = λ now. (now.power ≡ now.c ^ now.k) × (now.power ≤ now.x) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub roots-root_u64 {𝓁} : roots-root_u64-given {𝓁, _}
+roots-root_u64 = record {
+  loop-place = λ now. (now.root ^ now.n ≤ now.x) × (now.x < (now.root + 2 ^ now.place) ^ now.n)
+      × (now.root + 2 ^ now.place ≤ 2 ^ (63 / now.n + 1)) × (2 ≤ now.n) × (now.n < 64) × (now.place ≤ 63 / now.n + 1);
+  loop-place-measure = λ now. now.place;
+}
+
+abbrev pub roots-power_at_most_u128 {𝓁} : roots-power_at_most_u128-given {𝓁, _}
+roots-power_at_most_u128 = record {
+  loop-k = λ now. (now.power ≡ now.c ^ now.k) × (now.power ≤ now.x) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub roots-root_u128 {𝓁} : roots-root_u128-given {𝓁, _}
+roots-root_u128 = record {
+  loop-place = λ now. (now.root ^ now.n ≤ now.x) × (now.x < (now.root + 2 ^ now.place) ^ now.n)
+      × (now.root + 2 ^ now.place ≤ 2 ^ (127 / now.n + 1)) × (2 ≤ now.n) × (now.n < 128) × (now.place ≤ 127 / now.n + 1);
+  loop-place-measure = λ now. now.place;
+}

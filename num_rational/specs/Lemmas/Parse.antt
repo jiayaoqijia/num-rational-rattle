@@ -1,0 +1,149 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- `from_str`: the first `/` is the only one that a reading of the text can use, and each side reads as one integer.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Numbers.Decimal use ParsesInteger, ReadsAsInteger
+from Rattle.num_rational.specs use ErrorSays, NoSlash, ParsesRatio, RatioReads, ZeroDenominator, reduce
+from std.Bool use Bool, false, true
+from RattleGenerated.Prelude use Err, Ok, Result, Some, inl, inr, ◌↔◌, ◌⊎◌
+from RattleIntegers.Integer use pos, ℤ
+from native.List use drop, get_elem?, get_elem?-eq-none, length, take
+from std.List use List
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- A `/` at i is before the end.
+pub inside : (text : List ℕ) (i : ℕ) → get_elem? text i ≡ Some 47 → i < length text
+inside text i found =
+    let c : (i < length text) ⊎ (length text ≤ i) = omega in
+    elim c [
+      inl lt ↦ lt
+    | inr ge ↦ absurd (cc (found, get_elem?-eq-none text {n = i} ge))
+    ]
+
+ok_injective : {A E : Type 0} (a b : A) → let x : Result A E = Ok a in x ≡ Ok b → a ≡ b
+ok_injective a b e = cc e
+
+-- Read at the first `/`.
+abbrev pub Slash : ℕ → List ℕ → ℕ → ℤ × ℤ → Type 0
+Slash max text i value =
+    (n d : ℤ) × ReadsAsInteger max (take i text) n × ReadsAsInteger max (drop (suc i) text) d × ¬ (d ≡ pos 0)
+    × (value ≡ reduce n d)
+
+pub first_slash : (max : ℕ) (text : List ℕ) (i : ℕ) (value : ℤ × ℤ) → get_elem? text i ≡ Some 47 → NoSlash text i
+    → RatioReads max text value → Slash max text i value
+first_slash max text i value found ns (inl whole) = absurd (whole.0 i (inside text i found) found)
+first_slash max text i value found ns (inr (j, n, d, f, ns', rn, rd, nz, e)) =
+    let c : (j < i) ⊎ (i < j) ⊎ (j ≡ i) = omega in
+    elim c [
+      inl lt ↦ absurd (ns j lt f)
+    | inr (inl gt) ↦ absurd (ns' i gt found)
+    | inr (inr same) ↦
+        (n, d, subst (λ k. ReadsAsInteger max (take k text) n) same rn,
+          subst (λ k. ReadsAsInteger max (drop (suc k) text) d) same rd, nz, e)
+    ]
+
+-- No `/`: the whole text is the numerator.
+pub parse_whole_ok : {E F : Type 0} (max : ℕ) (text : List ℕ) (n : ℤ) (r : Result ℤ E)
+    → NoSlash text (length text) → ParsesInteger max text r → r ≡ Ok n → ParsesRatio {Error = F} max text (Ok (n, pos 1))
+parse_whole_ok max text n r ns p is value =
+    (λ e. let same = ok_injective (n, pos 1) value e in
+       inl (ns, subst (λ it. ReadsAsInteger max text it.0) same ((p n).0 is),
+         ap (λ it. it.1) (sym same)),
+     λ reads. elim reads [
+       inl (_, rd, one) ↦
+         let n_is : n ≡ value.0 = ok_injective n value.0 (sym is ∙ (p value.0).1 rd) in
+         ap Ok (λ k. (n_is k, sym one k))
+     | inr (i, _, _, found, _, _, _, _, _) ↦ absurd (ns i (inside text i found) found)
+     ])
+
+pub parse_whole_err : {E F : Type 0} (max : ℕ) (text : List ℕ) (r : Result ℤ E) (e : E) (f : F)
+    → NoSlash text (length text) → ParsesInteger max text r → r ≡ Err e → ParsesRatio max text (Err f)
+parse_whole_err max text r e f ns p is value =
+    (λ bad. absurd (cc bad),
+     λ reads. elim reads [
+       inl (_, rd, _) ↦ absurd (cc (is, (p value.0).1 rd))
+     | inr (i, _, _, found, _, _, _, _, _) ↦ absurd (ns i (inside text i found) found)
+     ])
+
+pub whole_not_zero : (max : ℕ) (text : List ℕ) → NoSlash text (length text) → ¬ ZeroDenominator max text
+whole_not_zero max text ns (i, _, found, _, _, _) = ns i (inside text i found) found
+
+-- What an error says, and that an `Ok` says nothing.
+pub not_zero_says : {E : Type 0} (is_zero : E → Bool) (max : ℕ) (text : List ℕ) (r : Result (ℤ × ℤ) E) (e0 : E)
+    → r ≡ Err e0 → is_zero e0 ≡ false → ¬ ZeroDenominator max text → ErrorSays is_zero max text r
+not_zero_says is_zero max text r e0 is off nz e e_is =
+    let same : e0 ≡ e = cc (is, e_is) in
+    (λ t. absurd (cc (t, off, same)), λ z. absurd (nz z))
+
+pub zero_says : {E : Type 0} (is_zero : E → Bool) (max : ℕ) (text : List ℕ) (r : Result (ℤ × ℤ) E) (e0 : E)
+    → r ≡ Err e0 → is_zero e0 ≡ true → ZeroDenominator max text → ErrorSays is_zero max text r
+zero_says is_zero max text r e0 is on z e e_is =
+    let same : e0 ≡ e = cc (is, e_is) in
+    (λ _. z, λ _. subst (λ x. is_zero x ≡ true) same on)
+
+pub ok_says : {E : Type 0} (is_zero : E → Bool) (max : ℕ) (text : List ℕ) (r : Result (ℤ × ℤ) E) (v : ℤ × ℤ)
+    → r ≡ Ok v → ErrorSays is_zero max text r
+ok_says is_zero max text r v is e e_is = absurd (cc (is, e_is))
+
+-- A `/` at i, the first.
+mod _ (max : ℕ) (text : List ℕ) (i : ℕ) (found : get_elem? text i ≡ Some 47) (ns : NoSlash text i) where
+
+  pub parse_left_err : {E F : Type 0} (r : Result ℤ E) (e : E) (f : F)
+      → ParsesInteger max (take i text) r → r ≡ Err e → ParsesRatio max text (Err f)
+  parse_left_err r e f p is value =
+      (λ bad. absurd (cc bad),
+       λ reads. let (n, _, rn, _, _, _) = first_slash max text i value found ns reads in absurd (cc (is, (p n).1 rn)))
+
+  pub parse_right_err : {E F : Type 0} (r : Result ℤ E) (e : E) (f : F)
+      → ParsesInteger max (drop (suc i) text) r → r ≡ Err e → ParsesRatio max text (Err f)
+  parse_right_err r e f p is value =
+      (λ bad. absurd (cc bad),
+       λ reads. let (_, d, _, rd, _, _) = first_slash max text i value found ns reads in absurd (cc (is, (p d).1 rd)))
+
+  pub parse_zero : {E F : Type 0} (r : Result ℤ E) (f : F)
+      → ParsesInteger max (drop (suc i) text) r → r ≡ Ok (pos 0) → ParsesRatio max text (Err f)
+  parse_zero r f p is value =
+      (λ bad. absurd (cc bad),
+       λ reads.
+         let (_, d, _, rd, nz, _) = first_slash max text i value found ns reads in
+         absurd (nz (sym (ok_injective (pos 0) d (sym is ∙ (p d).1 rd)))))
+
+  pub parse_ok : {E F : Type 0} (l r : Result ℤ E) (n d : ℤ)
+      → ParsesInteger max (take i text) l → l ≡ Ok n → ParsesInteger max (drop (suc i) text) r → r ≡ Ok d
+      → ¬ (d ≡ pos 0) → ParsesRatio {Error = F} max text (Ok (reduce n d))
+  parse_ok l r n d pl l_is pr r_is nz value =
+      (λ e. let same = ok_injective (reduce n d) value e in
+         inr (i, n, d, found, ns, (pl n).0 l_is, (pr d).0 r_is, nz, sym same),
+       λ reads.
+         let (n', d', rn, rd, _, v) = first_slash max text i value found ns reads in
+         let n_is = ok_injective n n' (sym l_is ∙ (pl n').1 rn) in
+         let d_is = ok_injective d d' (sym r_is ∙ (pr d').1 rd) in
+         ap Ok ((λ k. reduce (n_is k) (d_is k)) ∙ sym v))
+
+  -- A zero denominator is read at the first `/`.
+  first_zero : ZeroDenominator max text
+      → (n : ℤ) × ReadsAsInteger max (take i text) n × ReadsAsInteger max (drop (suc i) text) (pos 0)
+  first_zero (j, n, f, ns', rn, rd) =
+      let c : (j < i) ⊎ (i < j) ⊎ (j ≡ i) = omega in
+      elim c [
+        inl lt ↦ absurd (ns j lt f)
+      | inr (inl gt) ↦ absurd (ns' i gt found)
+      | inr (inr same) ↦
+          (n, subst (λ k. ReadsAsInteger max (take k text) n) same rn,
+            subst (λ k. ReadsAsInteger max (drop (suc k) text) (pos 0)) same rd)
+      ]
+
+  pub left_not_zero : {E : Type 0} (r : Result ℤ E) (e : E)
+      → ParsesInteger max (take i text) r → r ≡ Err e → ¬ ZeroDenominator max text
+  left_not_zero r e p is z = let (n, rn, _) = first_zero z in absurd (cc (is, (p n).1 rn))
+
+  pub right_not_zero : {E : Type 0} (r : Result ℤ E) (e : E)
+      → ParsesInteger max (drop (suc i) text) r → r ≡ Err e → ¬ ZeroDenominator max text
+  right_not_zero r e p is z = let (_, _, rd) = first_zero z in absurd (cc (is, (p (pos 0)).1 rd))
+
+  pub zero_found : {E : Type 0} (l r : Result ℤ E) (n : ℤ)
+      → ParsesInteger max (take i text) l → l ≡ Ok n → ParsesInteger max (drop (suc i) text) r → r ≡ Ok (pos 0)
+      → ZeroDenominator max text
+  zero_found l r n pl l_is pr r_is = (i, n, found, ns, (pl n).0 l_is, (pr (pos 0)).0 r_is)

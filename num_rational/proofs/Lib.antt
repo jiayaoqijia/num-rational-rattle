@@ -1,0 +1,23 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod New
+pub mod Cmp
+pub mod Round
+pub mod Traits
+pub mod Parse
+pub mod Big
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Numbers.Integers.Signed use signed
+pub from Rattle.num_rational.crate.proofs.New use *
+pub from Rattle.num_rational.crate.proofs.Cmp use *
+pub from Rattle.num_rational.crate.proofs.Round use *
+pub from Rattle.num_rational.crate.proofs.Traits use *
+pub from Rattle.num_rational.crate.proofs.Parse use *
+pub from Rattle.num_rational.crate.proofs.Big use *
+
+pub ruleset default_tactic = (auto, signed)

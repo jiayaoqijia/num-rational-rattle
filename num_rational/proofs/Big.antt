@@ -1,0 +1,51 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- `BigRational`: the divisions by a gcd or by a denominator panic only where the contract says.
+from RattleGenerated.Prelude use ThisTarget
+mod Big {𝓁} ⦃this_target : ThisTarget⦄ where
+
+use Rattle.num_rational.crate.needs {𝓁} as needs
+from Rattle.num_rational.specs.Lemmas.Big use gcd_not_zero, lcm_of_zero
+from std.Path use subst, sym, ◌∙◌, ◌≡◌
+from Rattle.std.contracts use string-String-read-Hidden
+from Rattle.num_bigint.contracts use bigint-BigInt-read-Hidden
+from Rattle.std.specs.Lemmas.Fmt use weakened
+from std.List use append-nil, append_assoc
+from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use ◌⊎◌
+from RattleIntegers.Integer use pos
+
+pub big-impl-Ratio-BigInt-new-div-n-allowed : needs.big-impl-Ratio-BigInt-new-div-n-allowed-goal
+big-impl-Ratio-BigInt-new-div-n-allowed known bad =
+    absurd (gcd_not_zero known.args.numer known.args.denom
+      (sym known.is_zero-2.ensures.value ∙ known.if-is_zero-2.is) (sym known.gcd-g.ensures.value ∙ bad))
+
+pub big-impl-Ratio-BigInt-add-new-2-allowed : needs.big-impl-Ratio-BigInt-add-new-2-allowed-goal
+big-impl-Ratio-BigInt-add-new-2-allowed known bad =
+    let both = lcm_of_zero known.fields_of-self.denom known.fields_of-rhs.denom (sym known.lcm-lcm.ensures.value ∙ bad) in
+    subst (λ a. (a.1 ≡ pos 0) ⊎ (known.args.rhs.now.1 ≡ pos 0)) (sym known.fields_of-self.is)
+      (subst (λ b. (known.fields_of-self.denom ≡ pos 0) ⊎ (b.1 ≡ pos 0)) (sym known.fields_of-rhs.is) both)
+
+pub big-impl-Ratio-BigInt-sub-new-2-allowed : needs.big-impl-Ratio-BigInt-sub-new-2-allowed-goal
+big-impl-Ratio-BigInt-sub-new-2-allowed known bad =
+    let both = lcm_of_zero known.fields_of-self.denom known.fields_of-rhs.denom (sym known.lcm-lcm.ensures.value ∙ bad) in
+    subst (λ a. (a.1 ≡ pos 0) ⊎ (known.args.rhs.now.1 ≡ pos 0)) (sym known.fields_of-self.is)
+      (subst (λ b. (known.fields_of-self.denom ≡ pos 0) ⊎ (b.1 ≡ pos 0)) (sym known.fields_of-rhs.is) both)
+
+pub big-impl-Display-for-Ratio-BigInt-fmt_to-returns :
+    ⦃assumed : string-String-read-Hidden {𝓁}⦄ ⦃big : bigint-BigInt-read-Hidden {𝓁}⦄
+    → needs.big-impl-Display-for-Ratio-BigInt-fmt_to-returns-goal
+big-impl-Display-for-Ratio-BigInt-fmt_to-returns _ known =
+    let s = known.fields_of-self.is in
+    let one = known.is_one.ensures.value in
+    elim known.if-is_one.branch [
+      inl way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, one, way.if-is_one.is, append-nil, append_assoc)))
+    | inr way ↦
+        rw way.value-is
+          (weakened (way.write!write_fmt-else-is_one.ensures.shows (grind))
+            (λ bytes fits. grind (fits, s, one, way.if-is_one.is, append-nil, append_assoc)))
+    ]

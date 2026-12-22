@@ -1,0 +1,40 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- For `BigRational`: a gcd with a part that isn't 0 isn't 0, and an lcm is 0 only with a part that is.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌/◌, ◌<◌
+from Rattle.num_bigint.specs use is_int, lcm as big_lcm
+from Rattle.num_integer.specs use gcd_of, lcm
+from Rattle.num_integer.specs.Lemmas.Divisors use lcm_mul
+from Rattle.num_rational.specs.Lemmas.Lowest use gcd_of_positive, parts
+from native.Gcd use gcd
+from native.Nat use mul-pos
+from RattleGenerated.Prelude use inl, inr, ◌⊎◌
+from RattleIntegers.Integer use magnitude, pos, ℤ, ◌<ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from std.Bool use false, true
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub not_zero : (n : ℤ) → is_int n (pos 0) ≡ false → ¬ (n ≡ pos 0)
+not_zero n h z = let e : is_int (pos 0) (pos 0) ≡ false = subst (λ it. is_int it (pos 0) ≡ false) z h in cc e
+
+pub gcd_not_zero : (n d : ℤ) → is_int n (pos 0) ≡ false → ¬ (pos (gcd (magnitude n) (magnitude d)) ≡ pos 0)
+gcd_not_zero n d h z = let more = gcd_of_positive n d (not_zero n h) in absurd (grind (integers, more, z))
+
+pub lcm_zero : (a b : ℕ) → lcm a b ≡ 0 → (a ≡ 0) ⊎ (b ≡ 0)
+lcm_zero zero b _ = inl refl
+lcm_zero (suc a) zero _ = inr refl
+lcm_zero (suc a) (suc b) z =
+    let (_, _, _, _, some, _) = parts (suc a) (suc b) (omega) (omega) in
+    let is = lcm_mul (suc a) (suc b) (omega) in
+    let more = mul-pos {m = suc a} {n = suc b / gcd (suc a) (suc b)} (omega) some in
+    absurd (grind (is, more, z))
+
+pub lcm_of_zero : (x y : ℤ) → pos (big_lcm (magnitude x) (magnitude y)) ≡ pos 0 → (x ≡ pos 0) ⊎ (y ≡ pos 0)
+lcm_of_zero x y z =
+    let n : lcm (magnitude x) (magnitude y) ≡ 0 = grind (integers, z) in
+    elim (lcm_zero (magnitude x) (magnitude y) n) [
+      inl a ↦ inl (grind (integers, a))
+    | inr b ↦ inr (grind (integers, b))
+    ]

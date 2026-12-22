@@ -1,0 +1,21 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.example.crate.needs use total-returns-goal
+from Rattle.num_rational.specs use Lowest, Same
+from Rattle.num_rational.specs.Lemmas.Meaning use add_meaning
+from RattleIntegers.Integer use ◌*ℤ◌, ◌+ℤ◌
+from std.Path use subst, sym
+
+pub ruleset default_tactic = (auto)
+
+-- The sum that `+` gives is the sum of the fractions, by `add_meaning`.
+pub total-returns {𝓁} : total-returns-goal {𝓁}
+total-returns known =
+    let a = known.args.a in
+    let b = known.args.b in
+    subst (λ r. Lowest r × Same r (a.0 *ℤ b.1 +ℤ b.0 *ℤ a.1) (a.1 *ℤ b.1)) (sym known.add.ensures.value)
+      (add_meaning a b known.requires.0 known.requires.1)

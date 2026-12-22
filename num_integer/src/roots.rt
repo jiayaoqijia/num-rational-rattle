@@ -1,0 +1,235 @@
+// Copyright 2026 The num-integer-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Roots of integers, rounded toward zero.
+
+use crate::Integer;
+use num_traits::Integral;
+
+/// The `n`th root, the square root and the cube root, rounded toward zero.
+pub trait Roots: Integer {
+    /// The `r` with `|r|^n ≤ |self| < (|r| + 1)^n` and the sign of `self`. It panics if `n` is 0, or if `n` is even
+    /// and `self` is negative.
+    fn nth_root(&self, n: u32) -> Self
+        ensures { specs.IsRoot n (Self-Integral.int self.now) (Self-Integral.int result) };
+
+    /// The square root, rounded down. It panics if `self` is negative.
+    fn sqrt(&self) -> Self
+        ensures { specs.IsRoot 2 (Self-Integral.int self.now) (Self-Integral.int result) };
+
+    /// The cube root, rounded toward zero.
+    fn cbrt(&self) -> Self
+        ensures { specs.IsRoot 3 (Self-Integral.int self.now) (Self-Integral.int result) };
+}
+
+/// The square root of `x`.
+#[inline]
+pub fn sqrt<T: Roots>(x: T) -> T
+    ensures { specs.IsRoot 2 (T-Integral.int x) (T-Integral.int result) }
+{
+    x.sqrt()
+}
+
+/// The cube root of `x`.
+#[inline]
+pub fn cbrt<T: Roots>(x: T) -> T
+    ensures { specs.IsRoot 3 (T-Integral.int x) (T-Integral.int result) }
+{
+    x.cbrt()
+}
+
+/// The `n`th root of `x`.
+#[inline]
+pub fn nth_root<T: Roots>(x: T, n: u32) -> T
+    ensures { specs.IsRoot n (T-Integral.int x) (T-Integral.int result) }
+{
+    x.nth_root(n)
+}
+
+/// Whether `c^n ≤ x`, multiplying until the power is larger than `x`.
+fn power_at_most_u64(c: u64, n: u32, x: u64) -> bool
+    requires { 0 < c }
+    ensures { (result ≡ true) ↔ (c ^ n ≤ x) }
+{
+    if x == 0 {
+        return false;
+    }
+    let mut power: u64 = 1;
+    let mut k: u32 = 0;
+    while k < n {
+        match power.checked_mul(c) {
+            Some(next) => {
+                if next > x {
+                    return false;
+                }
+                power = next;
+            }
+            None => return false,
+        }
+        k += 1;
+    }
+    power <= x
+}
+
+/// The largest `r` with `r^n ≤ x`, one bit at a time from the top.
+fn root_u64(x: u64, n: u32) -> u64
+    requires { 0 < n }
+    ensures { (result ^ n ≤ x) × (x < (result + 1) ^ n) }
+{
+    if n == 1 || x < 2 {
+        return x;
+    }
+    if n >= 64 {
+        return 1;
+    }
+    let mut root: u64 = 0;
+    let mut place: u32 = 63 / n + 1;
+    while place > 0 {
+        place -= 1;
+        let candidate = root + (1 << place);
+        if power_at_most_u64(candidate, n, x) {
+            root = candidate;
+        }
+    }
+    root
+}
+
+/// The same for 128 bits.
+fn power_at_most_u128(c: u128, n: u32, x: u128) -> bool
+    requires { 0 < c }
+    ensures { (result ≡ true) ↔ (c ^ n ≤ x) }
+{
+    if x == 0 {
+        return false;
+    }
+    let mut power: u128 = 1;
+    let mut k: u32 = 0;
+    while k < n {
+        match power.checked_mul(c) {
+            Some(next) => {
+                if next > x {
+                    return false;
+                }
+                power = next;
+            }
+            None => return false,
+        }
+        k += 1;
+    }
+    power <= x
+}
+
+fn root_u128(x: u128, n: u32) -> u128
+    requires { 0 < n }
+    ensures { (result ^ n ≤ x) × (x < (result + 1) ^ n) }
+{
+    if n == 1 || x < 2 {
+        return x;
+    }
+    if n >= 128 {
+        return 1;
+    }
+    let mut root: u128 = 0;
+    let mut place: u32 = 127 / n + 1;
+    while place > 0 {
+        place -= 1;
+        let candidate = root + (1 << place);
+        if power_at_most_u128(candidate, n, x) {
+            root = candidate;
+        }
+    }
+    root
+}
+
+macro_rules! unsigned {
+    ($($T:ident $W:ident $root:ident;)*) => {$(
+        impl Roots for $T {
+            #[inline]
+            fn nth_root(&self, n: u32) -> $T
+                panics_only_if { n ≡ 0 }
+            {
+                if n == 0 {
+                    panic!("root degree n must be at least 1");
+                }
+                $root(*self as $W, n) as $T
+            }
+
+            #[inline]
+            fn sqrt(&self) -> $T
+                panics_only_if { ⊥ }
+            {
+                self.isqrt()
+            }
+
+            #[inline]
+            fn cbrt(&self) -> $T
+                panics_only_if { ⊥ }
+            {
+                $root(*self as $W, 3) as $T
+            }
+        }
+    )*};
+}
+
+unsigned! {
+    u8 u64 root_u64;
+    u16 u64 root_u64;
+    u32 u64 root_u64;
+    u64 u64 root_u64;
+    usize u64 root_u64;
+    u128 u128 root_u128;
+}
+
+macro_rules! signed {
+    ($($T:ident $W:ident $root:ident;)*) => {$(
+        impl Roots for $T {
+            #[inline]
+            fn nth_root(&self, n: u32) -> $T
+                panics_only_if { (n ≡ 0) ⊎ ((n % 2 ≡ 0) × (self.now <ℤ pos 0)) }
+            {
+                if n == 0 {
+                    panic!("root degree n must be at least 1");
+                }
+                if *self >= 0 {
+                    return $root(*self as $W, n) as $T;
+                }
+                if n % 2 == 0 {
+                    panic!("even roots of a negative are imaginary");
+                }
+                if n == 1 {
+                    return *self;
+                }
+                -($root(self.unsigned_abs() as $W, n) as $T)
+            }
+
+            #[inline]
+            fn sqrt(&self) -> $T
+                panics_only_if { self.now <ℤ pos 0 }
+            {
+                if *self < 0 {
+                    panic!("imaginary square root");
+                }
+                self.isqrt()
+            }
+
+            #[inline]
+            fn cbrt(&self) -> $T
+                panics_only_if { ⊥ }
+            {
+                if *self >= 0 {
+                    return $root(*self as $W, 3) as $T;
+                }
+                -($root(self.unsigned_abs() as $W, 3) as $T)
+            }
+        }
+    )*};
+}
+
+signed! {
+    i8 u64 root_u64;
+    i16 u64 root_u64;
+    i32 u64 root_u64;
+    i64 u64 root_u64;
+    isize u64 root_u64;
+    i128 u128 root_u128;
+}

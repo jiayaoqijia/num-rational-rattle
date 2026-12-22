@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "num_rational",
+    deps = [
+        "//num_bigint",
+        "//num_integer",
+        "//num_traits",
+        "@rattle//library/std",
+    ],
+)

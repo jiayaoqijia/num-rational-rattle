@@ -1,0 +1,106 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The loop of `cmp` starts with fuel enough for both denominators.
+from RattleGenerated.Prelude use ThisTarget
+mod Cmp {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+use Rattle.num_rational.crate.needs {𝓁} as needs
+from Rattle.num_integer.specs use div_floor, mod_floor
+from Rattle.num_rational.specs.Lemmas.Order use cmp_step, mod_floor_smaller
+from RattleIntegers.Integer use magnitude, pos
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- i64
+
+pub impl-Ratio-i64-cmp-steps!-init : needs.impl-Ratio-i64-cmp-steps!-init-goal
+impl-Ratio-i64-cmp-steps!-init known =
+    (magnitude known.fields_of-self!.denom + magnitude known.fields_of-other!.denom, omega only,
+      rw (known.fields_of-self!.is, known.fields_of-other!.is) refl,
+      λ p. rw (known.fields_of-self!.is, known.fields_of-other!.is) p)
+
+pub impl-Ratio-i64-cmp-steps!-preserved : needs.impl-Ratio-i64-cmp-steps!-preserved-goal
+impl-Ratio-i64-cmp-steps!-preserved known =
+    let inv = known.steps!.invariant in
+    let floors = known.div_mod_floor-a_int!.ensures.value in
+    let floors_c = known.div_mod_floor-c_int!.ensures.value in
+    let same : div_floor known.steps!.a! known.steps!.b! ≡ div_floor known.steps!.c! known.steps!.d! =
+      sym floors.0 ∙ known.if-a_int!-c_int!.is ∙ floors_c.0 in
+    let rest_a : ¬ (mod_floor known.steps!.a! known.steps!.b! ≡ pos 0) =
+      λ z. known.if-a_rem!-eq0-2.is (floors.1 ∙ z) in
+    let rest_c : ¬ (mod_floor known.steps!.c! known.steps!.d! ≡ pos 0) =
+      λ z. known.if-c_rem!-eq0-2.is (floors_c.1 ∙ z) in
+    let st = cmp_step 64 inv.0 known.steps!.flip! known.steps!.a! known.steps!.b! known.steps!.c! known.steps!.d!
+      inv.1 known.if-b!-d!.is known.if-a!-c!.is known.if-b!-eq0.is known.if-d!-eq0.is same rest_a rest_c in
+    rw (known.flip!.is, floors.1, floors_c.1) (st.0, st.1, inv.2 ∙ st.2, λ p. inv.3 (st.3 p))
+
+pub impl-Ratio-i64-cmp-steps!-smaller : needs.impl-Ratio-i64-cmp-steps!-smaller-goal
+impl-Ratio-i64-cmp-steps!-smaller known _ =
+    let floors = known.div_mod_floor-a_int!.ensures.value in
+    let floors_c = known.div_mod_floor-c_int!.ensures.value in
+    let small_a = mod_floor_smaller known.steps!.a! known.steps!.b! known.if-b!-eq0.is in
+    let small_c = mod_floor_smaller known.steps!.c! known.steps!.d! known.if-d!-eq0.is in
+    rw (floors.1, floors_c.1) (omega only (small_a, small_c))
+
+-- ---- i32
+
+pub impl-Ratio-i32-cmp-steps!-init : needs.impl-Ratio-i32-cmp-steps!-init-goal
+impl-Ratio-i32-cmp-steps!-init known =
+    (magnitude known.fields_of-self!.denom + magnitude known.fields_of-other!.denom, omega only,
+      rw (known.fields_of-self!.is, known.fields_of-other!.is) refl,
+      λ p. rw (known.fields_of-self!.is, known.fields_of-other!.is) p)
+
+pub impl-Ratio-i32-cmp-steps!-preserved : needs.impl-Ratio-i32-cmp-steps!-preserved-goal
+impl-Ratio-i32-cmp-steps!-preserved known =
+    let inv = known.steps!.invariant in
+    let floors = known.div_mod_floor-a_int!.ensures.value in
+    let floors_c = known.div_mod_floor-c_int!.ensures.value in
+    let same : div_floor known.steps!.a! known.steps!.b! ≡ div_floor known.steps!.c! known.steps!.d! =
+      sym floors.0 ∙ known.if-a_int!-c_int!.is ∙ floors_c.0 in
+    let rest_a : ¬ (mod_floor known.steps!.a! known.steps!.b! ≡ pos 0) =
+      λ z. known.if-a_rem!-eq0-2.is (floors.1 ∙ z) in
+    let rest_c : ¬ (mod_floor known.steps!.c! known.steps!.d! ≡ pos 0) =
+      λ z. known.if-c_rem!-eq0-2.is (floors_c.1 ∙ z) in
+    let st = cmp_step 32 inv.0 known.steps!.flip! known.steps!.a! known.steps!.b! known.steps!.c! known.steps!.d!
+      inv.1 known.if-b!-d!.is known.if-a!-c!.is known.if-b!-eq0.is known.if-d!-eq0.is same rest_a rest_c in
+    rw (known.flip!.is, floors.1, floors_c.1) (st.0, st.1, inv.2 ∙ st.2, λ p. inv.3 (st.3 p))
+
+pub impl-Ratio-i32-cmp-steps!-smaller : needs.impl-Ratio-i32-cmp-steps!-smaller-goal
+impl-Ratio-i32-cmp-steps!-smaller known _ =
+    let floors = known.div_mod_floor-a_int!.ensures.value in
+    let floors_c = known.div_mod_floor-c_int!.ensures.value in
+    let small_a = mod_floor_smaller known.steps!.a! known.steps!.b! known.if-b!-eq0.is in
+    let small_c = mod_floor_smaller known.steps!.c! known.steps!.d! known.if-d!-eq0.is in
+    rw (floors.1, floors_c.1) (omega only (small_a, small_c))
+
+-- ---- i128
+
+pub impl-Ratio-i128-cmp-steps!-init : needs.impl-Ratio-i128-cmp-steps!-init-goal
+impl-Ratio-i128-cmp-steps!-init known =
+    (magnitude known.fields_of-self!.denom + magnitude known.fields_of-other!.denom, omega only,
+      rw (known.fields_of-self!.is, known.fields_of-other!.is) refl,
+      λ p. rw (known.fields_of-self!.is, known.fields_of-other!.is) p)
+
+pub impl-Ratio-i128-cmp-steps!-preserved : needs.impl-Ratio-i128-cmp-steps!-preserved-goal
+impl-Ratio-i128-cmp-steps!-preserved known =
+    let inv = known.steps!.invariant in
+    let floors = known.div_mod_floor-a_int!.ensures.value in
+    let floors_c = known.div_mod_floor-c_int!.ensures.value in
+    let same : div_floor known.steps!.a! known.steps!.b! ≡ div_floor known.steps!.c! known.steps!.d! =
+      sym floors.0 ∙ known.if-a_int!-c_int!.is ∙ floors_c.0 in
+    let rest_a : ¬ (mod_floor known.steps!.a! known.steps!.b! ≡ pos 0) =
+      λ z. known.if-a_rem!-eq0-2.is (floors.1 ∙ z) in
+    let rest_c : ¬ (mod_floor known.steps!.c! known.steps!.d! ≡ pos 0) =
+      λ z. known.if-c_rem!-eq0-2.is (floors_c.1 ∙ z) in
+    let st = cmp_step 128 inv.0 known.steps!.flip! known.steps!.a! known.steps!.b! known.steps!.c! known.steps!.d!
+      inv.1 known.if-b!-d!.is known.if-a!-c!.is known.if-b!-eq0.is known.if-d!-eq0.is same rest_a rest_c in
+    rw (known.flip!.is, floors.1, floors_c.1) (st.0, st.1, inv.2 ∙ st.2, λ p. inv.3 (st.3 p))
+
+pub impl-Ratio-i128-cmp-steps!-smaller : needs.impl-Ratio-i128-cmp-steps!-smaller-goal
+impl-Ratio-i128-cmp-steps!-smaller known _ =
+    let floors = known.div_mod_floor-a_int!.ensures.value in
+    let floors_c = known.div_mod_floor-c_int!.ensures.value in
+    let small_a = mod_floor_smaller known.steps!.a! known.steps!.b! known.if-b!-eq0.is in
+    let small_c = mod_floor_smaller known.steps!.c! known.steps!.d! known.if-d!-eq0.is in
+    rw (floors.1, floors_c.1) (omega only (small_a, small_c))

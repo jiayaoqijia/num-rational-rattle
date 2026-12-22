@@ -1,0 +1,66 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Division rounded down and up, from division rounded toward zero.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.num_integer.specs use div_ceil, div_floor, mod_floor
+from RattleIntegers.Integer use
+    floor_div, ltb_ℤ, magnitude, neg_ℤ, negative, negsuc, pos, ℤ, ◌%ℤ◌, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from native.Nat use div-add-mod, mul-add-div, mul-add-mod_self_left
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- From Rattle's lemmas on signed division.
+one_more : (m n : ℕ)
+    → 0 < n
+    → ((suc m % n ≡ 0) × (suc m / n ≡ suc (m / n)) × (suc (m % n) ≡ n))
+      ⊎ ((suc m % n ≡ suc (m % n)) × (suc m / n ≡ m / n))
+one_more m n positive =
+    let split : suc m ≡ n * (m / n) + suc (m % n) = let whole = div-add-mod m n in omega in
+    let quotient = ap (λ it. it / n) split ∙ mul-add-div positive (m / n) (suc (m % n)) in
+    let rest = ap (λ it. it % n) split ∙ mul-add-mod_self_left n (m / n) (suc (m % n)) in
+    grind
+
+-- Whether the quotient rounded down is 1 less than the one rounded toward zero: when there is a rest and the signs
+-- differ.
+abbrev pub lower : ℤ → ℤ → Bool
+lower r b = ltb_ℤ (pos 0) r && ltb_ℤ b (pos 0) || ltb_ℤ r (pos 0) && ltb_ℤ (pos 0) b
+
+-- And the quotient rounded up 1 more: when there is a rest and the signs are the same.
+abbrev pub higher : ℤ → ℤ → Bool
+higher r b = ltb_ℤ (pos 0) r && ltb_ℤ (pos 0) b || ltb_ℤ r (pos 0) && ltb_ℤ b (pos 0)
+
+pub floor_is : (a b : ℤ) → ¬ (b ≡ pos 0)
+    → div_floor a b ≡ cond (lower (a %ℤ b) b) (a /ℤ b -ℤ pos 1) (a /ℤ b)
+floor_is _ (pos zero) nonzero = absurd (nonzero refl)
+floor_is (pos m) (pos (suc n)) _ = grind integers
+floor_is (pos zero) (negsuc n) _ = grind integers
+floor_is (pos (suc m)) (negsuc n) _ = let step = one_more m (suc n) omega in grind integers
+floor_is (negsuc m) (pos (suc n)) _ = let step = one_more m (suc n) omega in grind integers
+floor_is (negsuc m) (negsuc n) _ = grind integers
+
+pub split_is : (a b : ℤ) → a ≡ b *ℤ (a /ℤ b) +ℤ a %ℤ b
+split_is (pos m) (pos n) = let whole = div-add-mod m n in grind integers
+split_is (pos m) (negsuc n) = let whole = div-add-mod m (suc n) in grind integers
+split_is (negsuc m) (pos n) = let whole = div-add-mod (suc m) n in grind integers
+split_is (negsuc m) (negsuc n) = let whole = div-add-mod (suc m) (suc n) in grind integers
+
+pub mod_floor_is : (a b : ℤ) → ¬ (b ≡ pos 0)
+    → mod_floor a b ≡ cond (lower (a %ℤ b) b) (a %ℤ b +ℤ b) (a %ℤ b)
+mod_floor_is a b nonzero =
+    let floor = floor_is a b nonzero in
+    let split = split_is a b in
+    grind (integers, floor, split)
+
+pub ceil_is : (a b : ℤ) → ¬ (b ≡ pos 0)
+    → div_ceil a b ≡ cond (higher (a %ℤ b) b) (a /ℤ b +ℤ pos 1) (a /ℤ b)
+ceil_is _ (pos zero) nonzero = absurd (nonzero refl)
+ceil_is (pos zero) (pos (suc n)) _ = grind integers
+ceil_is (pos (suc m)) (pos (suc n)) _ = let step = one_more m (suc n) omega in grind integers
+ceil_is (pos zero) (negsuc n) _ = grind integers
+ceil_is (pos (suc m)) (negsuc n) _ = grind integers
+ceil_is (negsuc m) (pos (suc n)) _ = grind integers
+ceil_is (negsuc m) (negsuc n) _ = let step = one_more m (suc n) omega in grind integers

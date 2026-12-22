@@ -1,0 +1,187 @@
+// Copyright 2026 The num-integer-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The integer functions of the Rust crate `num-integer`, with contracts: division rounded down and up, the
+//! greatest common divisor and the least common multiple, multiples, roots and averages, for the twelve primitive
+//! integer types.
+//!
+//! A clause sees a value by `Integral::int`, the integer that it stands for, as in `num_traits`.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod average;
+mod divisors;
+mod roots;
+
+pub use average::{average_ceil, average_floor, Average};
+pub use roots::{cbrt, nth_root, sqrt, Roots};
+
+use num_traits::Integral;
+
+/// Division and divisors of an integer type.
+pub trait Integer: Integral + Copy {
+    /// The quotient, rounded down. It panics if `other` is 0 or the quotient is out of range.
+    fn div_floor(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result
+              ≡ specs.div_floor (Self-Integral.int self.now) (Self-Integral.int other.now)
+        };
+
+    /// What the quotient rounded down leaves, with the sign of `other`. It panics if `other` is 0, or is -1 and
+    /// `self` is the least value.
+    fn mod_floor(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result
+              ≡ specs.mod_floor (Self-Integral.int self.now) (Self-Integral.int other.now)
+        };
+
+    /// Both at once.
+    fn div_mod_floor(&self, other: &Self) -> (Self, Self)
+        ensures {
+            (Self-Integral.int result.0
+              ≡ specs.div_floor (Self-Integral.int self.now) (Self-Integral.int other.now))
+            × (Self-Integral.int result.1
+              ≡ specs.mod_floor (Self-Integral.int self.now) (Self-Integral.int other.now))
+        };
+
+    /// The quotient, rounded up. It panics where `div_floor` does.
+    fn div_ceil(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result
+              ≡ specs.div_ceil (Self-Integral.int self.now) (Self-Integral.int other.now)
+        };
+
+    /// The greatest common divisor, never negative. That of 0 and `n` is `|n|`. It panics if the divisor is out of
+    /// range, which happens only for 2^(bits - 1) in a signed type.
+    fn gcd(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result ≡ specs.gcd_of (Self-Integral.int self.now) (Self-Integral.int other.now)
+        };
+
+    /// The least common multiple, never negative. It is 0 if either is. It panics if it is out of range.
+    fn lcm(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result ≡ specs.lcm_of (Self-Integral.int self.now) (Self-Integral.int other.now)
+        };
+
+    /// Both at once. It panics if either is out of range.
+    fn gcd_lcm(&self, other: &Self) -> (Self, Self)
+        ensures {
+            (Self-Integral.int result.0 ≡ specs.gcd_of (Self-Integral.int self.now) (Self-Integral.int other.now))
+            × (Self-Integral.int result.1
+              ≡ specs.lcm_of (Self-Integral.int self.now) (Self-Integral.int other.now))
+        };
+
+    /// Whether `self` is `other` times an integer. Only 0 is a multiple of 0. It panics if `other` is -1 and `self`
+    /// is the least value, as `%` does.
+    fn is_multiple_of(&self, other: &Self) -> bool
+        ensures {
+            result ≡ specs.divides (Self-Integral.int other.now) (Self-Integral.int self.now)
+        };
+
+    /// Whether 2 divides it.
+    fn is_even(&self) -> bool
+        ensures { result ≡ specs.divides (pos 2) (Self-Integral.int self.now) };
+
+    /// Whether 2 doesn't divide it.
+    fn is_odd(&self) -> bool
+        ensures { result ≡ not (specs.divides (pos 2) (Self-Integral.int self.now)) };
+
+    /// The quotient rounded toward zero, and what it leaves, with the sign of `self`. It panics where `/` does.
+    fn div_rem(&self, other: &Self) -> (Self, Self)
+        ensures {
+            (Self-Integral.int result.0 ≡ specs.quotient (Self-Integral.int self.now) (Self-Integral.int other.now))
+            × (Self-Integral.int result.1
+              ≡ specs.remainder (Self-Integral.int self.now) (Self-Integral.int other.now))
+        };
+
+    /// The multiple of `other` that is nearest to `self` on the side of `other`'s sign: above `self` if `other` is
+    /// positive. It panics if `other` is 0 or the multiple is out of range.
+    fn next_multiple_of(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result
+              ≡ specs.next_multiple (Self-Integral.int self.now) (Self-Integral.int other.now)
+        };
+
+    /// The multiple of `other` that is nearest to `self` on the other side. It panics if `other` is 0 or the
+    /// multiple is out of range.
+    fn prev_multiple_of(&self, other: &Self) -> Self
+        ensures {
+            Self-Integral.int result
+              ≡ specs.prev_multiple (Self-Integral.int self.now) (Self-Integral.int other.now)
+        };
+}
+
+/// The quotient rounded toward zero, and what it leaves.
+#[inline]
+pub fn div_rem<T: Integer>(x: T, y: T) -> (T, T)
+    ensures {
+        (T-Integral.int result.0 ≡ specs.quotient (T-Integral.int x) (T-Integral.int y))
+        × (T-Integral.int result.1 ≡ specs.remainder (T-Integral.int x) (T-Integral.int y))
+    }
+{
+    x.div_rem(&y)
+}
+
+/// The quotient rounded down.
+#[inline]
+pub fn div_floor<T: Integer>(x: T, y: T) -> T
+    ensures { T-Integral.int result ≡ specs.div_floor (T-Integral.int x) (T-Integral.int y) }
+{
+    x.div_floor(&y)
+}
+
+/// What the quotient rounded down leaves.
+#[inline]
+pub fn mod_floor<T: Integer>(x: T, y: T) -> T
+    ensures { T-Integral.int result ≡ specs.mod_floor (T-Integral.int x) (T-Integral.int y) }
+{
+    x.mod_floor(&y)
+}
+
+/// Both at once.
+#[inline]
+pub fn div_mod_floor<T: Integer>(x: T, y: T) -> (T, T)
+    ensures {
+        (T-Integral.int result.0 ≡ specs.div_floor (T-Integral.int x) (T-Integral.int y))
+        × (T-Integral.int result.1 ≡ specs.mod_floor (T-Integral.int x) (T-Integral.int y))
+    }
+{
+    x.div_mod_floor(&y)
+}
+
+/// The quotient rounded up.
+#[inline]
+pub fn div_ceil<T: Integer>(x: T, y: T) -> T
+    ensures { T-Integral.int result ≡ specs.div_ceil (T-Integral.int x) (T-Integral.int y) }
+{
+    x.div_ceil(&y)
+}
+
+/// The greatest common divisor.
+#[inline]
+pub fn gcd<T: Integer>(x: T, y: T) -> T
+    ensures { T-Integral.int result ≡ specs.gcd_of (T-Integral.int x) (T-Integral.int y) }
+{
+    x.gcd(&y)
+}
+
+/// The least common multiple.
+#[inline]
+pub fn lcm<T: Integer>(x: T, y: T) -> T
+    ensures { T-Integral.int result ≡ specs.lcm_of (T-Integral.int x) (T-Integral.int y) }
+{
+    x.lcm(&y)
+}
+
+/// Both at once.
+#[inline]
+pub fn gcd_lcm<T: Integer>(x: T, y: T) -> (T, T)
+    ensures {
+        (T-Integral.int result.0 ≡ specs.gcd_of (T-Integral.int x) (T-Integral.int y))
+        × (T-Integral.int result.1 ≡ specs.lcm_of (T-Integral.int x) (T-Integral.int y))
+    }
+{
+    x.gcd_lcm(&y)
+}

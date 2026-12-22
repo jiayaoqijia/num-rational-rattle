@@ -1,0 +1,433 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the contracts of `num_rational` say. A ratio is the pair of its numerator and its denominator, two integers.
+-- Each function's result is first given as the crate computes it, step by step, over the integers, and with the steps
+-- at which it overflows. `Lowest` and `Same` then say what such a result is.
+
+pub mod Lemmas
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Gcd use gcd
+pub from Rattle.num_integer.specs use div_floor, gcd_of, lcm_of, mod_floor
+pub from Rattle.num_traits.specs use CanDivide, Fits, greatest, least
+from Rattle.core.specs.Traits.Cmp use Equal, Greater, Less, Ordering
+from RattleIntegers.Integer use
+    eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, neg_ℤ, pos, ℤ, ◌%ℤ◌, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌, ◌<ℤ◌
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.Option use Option, none as None, some as Some
+from std.Logic use ◌⊎◌, ◌≢◌
+from std.Path use ◌≡◌
+from Rattle.core.specs.Numbers.Decimal use ReadsAsInteger, of_integer
+from native.List use drop, get_elem?, length, take
+from RattleGenerated.Prelude use Err, Ok, Result, ◌↔◌
+from std.List use List, ◌++◌, ◌∷◌
+
+-- ---- What a ratio is
+
+-- In lowest terms, with a positive denominator, as `new` and the arithmetic make them.
+abbrev pub Lowest : ℤ × ℤ → Type 0
+Lowest r = (pos 0 <ℤ r.1) × (gcd (magnitude r.0) (magnitude r.1) ≡ 1)
+
+-- `r` has the value of `n / d`.
+abbrev pub Same : ℤ × ℤ → ℤ → ℤ → Type 0
+Same r n d = r.0 *ℤ d ≡ n *ℤ r.1
+
+-- How two integers are ordered.
+abbrev pub order : ℤ → ℤ → Ordering
+order x y = cond (ltb_ℤ x y) Less (cond (eqb_ℤ x y) Equal Greater)
+
+abbrev pub reverse : Ordering → Ordering
+reverse Less = Greater
+reverse Equal = Equal
+reverse Greater = Less
+
+-- ---- Lowest terms
+
+-- The denominator made positive.
+abbrev pub settle : ℤ → ℤ → ℤ × ℤ
+settle n d = cond (ltb_ℤ d (pos 0)) (neg_ℤ n, neg_ℤ d) (n, d)
+
+-- `reduce` of the crate: 0 is 0/1, a ratio of equal parts is 1/1, else both are divided by their gcd.
+abbrev pub reduce : ℤ → ℤ → ℤ × ℤ
+reduce n d =
+    cond (eqb_ℤ n (pos 0)) (pos 0, pos 1)
+      (cond (eqb_ℤ n d) (pos 1, pos 1) (settle (n /ℤ gcd_of n d) (d /ℤ gcd_of n d)))
+
+-- It panics for a denominator of 0, and where making the denominator positive overflows.
+abbrev pub ReducePanics : ℕ → ℤ → ℤ → Type 0
+ReducePanics bits n d =
+    (d ≡ pos 0)
+    ⊎ ((eqb_ℤ n (pos 0) ≡ false) × (eqb_ℤ n d ≡ false) × (ltb_ℤ (d /ℤ gcd_of n d) (pos 0) ≡ true)
+       × ((¬ Fits true bits (neg_ℤ (n /ℤ gcd_of n d))) ⊎ (¬ Fits true bits (neg_ℤ (d /ℤ gcd_of n d)))))
+
+-- ---- Addition and subtraction
+
+-- The numerators over the least common multiple of the denominators.
+abbrev pub scaled : ℤ × ℤ → ℤ × ℤ → ℤ × ℤ × ℤ
+scaled a b = (a.0 *ℤ (lcm_of a.1 b.1 /ℤ a.1), b.0 *ℤ (lcm_of a.1 b.1 /ℤ b.1), lcm_of a.1 b.1)
+
+-- With equal denominators, the numerators are added; else they are put over the least common multiple first.
+abbrev pub add : ℤ × ℤ → ℤ × ℤ → ℤ × ℤ
+add a b =
+    cond (eqb_ℤ a.1 b.1) (reduce (a.0 +ℤ b.0) b.1)
+      (reduce ((scaled a b).0 +ℤ (scaled a b).1) (scaled a b).2)
+
+abbrev pub sub : ℤ × ℤ → ℤ × ℤ → ℤ × ℤ
+sub a b =
+    cond (eqb_ℤ a.1 b.1) (reduce (a.0 -ℤ b.0) b.1)
+      (reduce ((scaled a b).0 -ℤ (scaled a b).1) (scaled a b).2)
+
+-- The steps that overflow or divide by 0, with `join` the sum or the difference of the numerators.
+abbrev pub ScaledPanics : ℕ → (ℤ → ℤ → ℤ) → ℤ × ℤ → ℤ × ℤ → Type 0
+ScaledPanics bits join a b =
+    (a.1 ≡ pos 0) ⊎ (b.1 ≡ pos 0) ⊎ (¬ Fits true bits (lcm_of a.1 b.1)) ⊎ (¬ Fits true bits (scaled a b).0)
+    ⊎ (¬ Fits true bits (scaled a b).1) ⊎ (¬ Fits true bits (join (scaled a b).0 (scaled a b).1))
+    ⊎ ReducePanics bits (join (scaled a b).0 (scaled a b).1) (scaled a b).2
+
+abbrev pub AddPanics : ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+AddPanics bits a b =
+    ((eqb_ℤ a.1 b.1 ≡ true) × ((¬ Fits true bits (a.0 +ℤ b.0)) ⊎ ReducePanics bits (a.0 +ℤ b.0) b.1))
+    ⊎ ((eqb_ℤ a.1 b.1 ≡ false) × ScaledPanics bits (λ x y. x +ℤ y) a b)
+
+abbrev pub SubPanics : ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+SubPanics bits a b =
+    ((eqb_ℤ a.1 b.1 ≡ true) × ((¬ Fits true bits (a.0 -ℤ b.0)) ⊎ ReducePanics bits (a.0 -ℤ b.0) b.1))
+    ⊎ ((eqb_ℤ a.1 b.1 ≡ false) × ScaledPanics bits (λ x y. x -ℤ y) a b)
+
+-- ---- Multiplication and division
+
+-- a/b * c/d = (a/gcd(a, d)) * (c/gcd(b, c)) / ((b/gcd(b, c)) * (d/gcd(a, d)))
+abbrev pub crossed : ℤ → ℤ → ℤ → ℤ → ℤ × ℤ
+crossed a b c d = ((a /ℤ gcd_of a d) *ℤ (c /ℤ gcd_of b c), (b /ℤ gcd_of b c) *ℤ (d /ℤ gcd_of a d))
+
+abbrev pub CrossedPanics : ℕ → ℤ → ℤ → ℤ → ℤ → Type 0
+CrossedPanics bits a b c d =
+    (¬ Fits true bits (gcd_of a d)) ⊎ (¬ Fits true bits (gcd_of b c)) ⊎ (gcd_of a d ≡ pos 0) ⊎ (gcd_of b c ≡ pos 0)
+    ⊎ (¬ Fits true bits (crossed a b c d).0) ⊎ (¬ Fits true bits (crossed a b c d).1)
+    ⊎ ReducePanics bits (crossed a b c d).0 (crossed a b c d).1
+
+abbrev pub mul : ℤ × ℤ → ℤ × ℤ → ℤ × ℤ
+mul x y = reduce (crossed x.0 x.1 y.0 y.1).0 (crossed x.0 x.1 y.0 y.1).1
+
+-- a/b / (c/d) is a/b * d/c.
+abbrev pub div : ℤ × ℤ → ℤ × ℤ → ℤ × ℤ
+div x y = reduce (crossed x.0 x.1 y.1 y.0).0 (crossed x.0 x.1 y.1 y.0).1
+
+abbrev pub MulPanics : ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+MulPanics bits x y = CrossedPanics bits x.0 x.1 y.0 y.1
+
+abbrev pub DivPanics : ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+DivPanics bits x y = CrossedPanics bits x.0 x.1 y.1 y.0
+
+-- ---- Signs, the reciprocal and parts
+
+abbrev pub recip : ℤ × ℤ → ℤ × ℤ
+recip r = cond (ltb_ℤ (pos 0) r.0) (r.1, r.0) (neg_ℤ r.1, neg_ℤ r.0)
+
+abbrev pub RecipPanics : ℕ → ℤ × ℤ → Type 0
+RecipPanics bits r =
+    (r.0 ≡ pos 0)
+    ⊎ ((ltb_ℤ r.0 (pos 0) ≡ true) × ((¬ Fits true bits (neg_ℤ r.1)) ⊎ (¬ Fits true bits (neg_ℤ r.0))))
+
+-- The crate's `is_positive` and `is_negative`, from the signs of both parts.
+abbrev pub positive : ℤ × ℤ → Bool
+positive r =
+    cond (ltb_ℤ (pos 0) r.0) (ltb_ℤ (pos 0) r.1) (cond (ltb_ℤ r.0 (pos 0)) (ltb_ℤ r.1 (pos 0)) false)
+
+abbrev pub negative : ℤ × ℤ → Bool
+negative r =
+    cond (ltb_ℤ r.0 (pos 0)) (ltb_ℤ (pos 0) r.1) (cond (ltb_ℤ (pos 0) r.0) (ltb_ℤ r.1 (pos 0)) false)
+
+-- The integer part rounded toward zero, and what is left.
+abbrev pub trunc : ℤ × ℤ → ℤ × ℤ
+trunc r = (r.0 /ℤ r.1, pos 1)
+
+abbrev pub fract : ℤ × ℤ → ℤ × ℤ
+fract r = (r.0 %ℤ r.1, r.1)
+
+-- ---- Comparison
+
+-- The crate's `cmp`: by the numerators if the denominators are equal, by the denominators if the numerators are,
+-- else by the integer parts rounded down, and then by the reciprocals of what is left, the other way round. `fuel`
+-- bounds the steps: the code never needs more than `steps` gives.
+abbrev pub cmp : ℕ → ℤ × ℤ → ℤ × ℤ → Ordering
+cmp zero _ _ = Equal
+cmp (suc fuel) a b =
+    cond (eqb_ℤ a.1 b.1) (cond (ltb_ℤ a.1 (pos 0)) (reverse (order a.0 b.0)) (order a.0 b.0))
+      (cond (eqb_ℤ a.0 b.0)
+        (cond (eqb_ℤ a.0 (pos 0)) Equal
+          (cond (ltb_ℤ a.0 (pos 0)) (order a.1 b.1) (reverse (order a.1 b.1))))
+        (cond (eqb_ℤ (div_floor a.0 a.1) (div_floor b.0 b.1))
+          (cond (eqb_ℤ (mod_floor a.0 a.1) (pos 0))
+            (cond (eqb_ℤ (mod_floor b.0 b.1) (pos 0)) Equal Less)
+            (cond (eqb_ℤ (mod_floor b.0 b.1) (pos 0)) Greater
+              (reverse (cmp fuel (a.1, mod_floor a.0 a.1) (b.1, mod_floor b.0 b.1)))))
+          (order (div_floor a.0 a.1) (div_floor b.0 b.1))))
+
+-- Enough steps: one more than the sum of the sizes of the denominators.
+abbrev pub steps : ℤ × ℤ → ℤ × ℤ → ℕ
+steps a b = suc (magnitude a.1 + magnitude b.1)
+
+-- Where `cmp` panics: a step divides by 0, or the least value by -1.
+abbrev pub CmpPanics : ℕ → ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+CmpPanics _ zero _ _ = ⊥
+CmpPanics bits (suc fuel) a b =
+    (eqb_ℤ a.1 b.1 ≡ false) × (eqb_ℤ a.0 b.0 ≡ false)
+    × ((¬ CanDivide true bits a.0 a.1) ⊎ (¬ CanDivide true bits b.0 b.1)
+       ⊎ ((eqb_ℤ (div_floor a.0 a.1) (div_floor b.0 b.1) ≡ true) × (eqb_ℤ (mod_floor a.0 a.1) (pos 0) ≡ false)
+          × (eqb_ℤ (mod_floor b.0 b.1) (pos 0) ≡ false)
+          × CmpPanics bits fuel (a.1, mod_floor a.0 a.1) (b.1, mod_floor b.0 b.1)))
+
+-- `cmp` turned into what `apply` asks for: as it is, or the other way round.
+abbrev pub apply : Bool → Ordering → Ordering
+apply flip o = cond flip (reverse o) o
+
+abbrev pub is_less : Ordering → Bool
+is_less Less = true
+is_less Equal = false
+is_less Greater = false
+
+abbrev pub is_equal : Ordering → Bool
+is_equal Less = false
+is_equal Equal = true
+is_equal Greater = false
+
+abbrev pub is_greater : Ordering → Bool
+is_greater Less = false
+is_greater Equal = false
+is_greater Greater = true
+
+-- ---- The order of the traits
+
+-- A ratio with a positive denominator. Only `new_raw` makes others.
+abbrev pub proper : ℤ × ℤ → Bool
+proper r = ltb_ℤ (pos 0) r.1
+
+-- The order that `Ord`, `PartialOrd` and `PartialEq` give: for two proper ratios the order of a.0 * b.1 and
+-- b.0 * a.1, which is the crate's `cmp`; an improper ratio comes after every proper one and is equal to every other
+-- improper one, so that the laws of the traits hold for every value.
+abbrev pub total_cmp : ℤ × ℤ → ℤ × ℤ → Ordering
+total_cmp a b =
+    cond (proper a) (cond (proper b) (order (a.0 *ℤ b.1) (b.0 *ℤ a.1)) Less) (cond (proper b) Greater Equal)
+
+-- Where the traits' comparison may panic: where the crate's `cmp` does, for two proper ratios.
+abbrev pub TotalPanics : ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+TotalPanics bits a b = (proper a ≡ true) × (proper b ≡ true) × CmpPanics bits (steps a b) a b
+
+-- ---- Powers
+
+abbrev pub power_ℤ : ℤ → ℕ → ℤ
+power_ℤ _ zero = pos 1
+power_ℤ x (suc k) = power_ℤ x k *ℤ x
+
+-- Multiplying by x, k times, overflows at some step.
+abbrev pub PowerPanics : ℕ → ℤ → ℕ → Type 0
+PowerPanics bits x k = (j : ℕ) × (j < k) × ¬ Fits true bits (power_ℤ x (suc j))
+
+-- (n / d)^k is n^k / d^k, still in lowest terms.
+abbrev pub power : ℤ × ℤ → ℕ → ℤ × ℤ
+power r k = (power_ℤ r.0 k, power_ℤ r.1 k)
+
+-- `pow` of the crate: a negative exponent takes the reciprocal first.
+abbrev pub pow : ℤ × ℤ → ℤ → ℤ × ℤ
+pow r e = cond (ltb_ℤ e (pos 0)) (power (recip r) (magnitude e)) (power r (magnitude e))
+
+abbrev pub PowPanics : ℕ → ℤ × ℤ → ℤ → Type 0
+PowPanics bits r e =
+    ((ltb_ℤ e (pos 0) ≡ true)
+      × (RecipPanics bits r ⊎ PowerPanics bits (recip r).0 (magnitude e) ⊎ PowerPanics bits (recip r).1 (magnitude e)))
+    ⊎ ((ltb_ℤ e (pos 0) ≡ false) × (PowerPanics bits r.0 (magnitude e) ⊎ PowerPanics bits r.1 (magnitude e)))
+
+-- ---- Ratios of integers of any size
+
+-- Without overflow, only a division by 0 panics.
+abbrev pub BigAddPanics : ℤ × ℤ → ℤ × ℤ → Type 0
+BigAddPanics a b = (a.1 ≡ pos 0) ⊎ (b.1 ≡ pos 0)
+
+abbrev pub BigCrossedPanics : ℤ → ℤ → ℤ → ℤ → Type 0
+BigCrossedPanics a b c d = (gcd_of a d ≡ pos 0) ⊎ (gcd_of b c ≡ pos 0) ⊎ ((crossed a b c d).1 ≡ pos 0)
+
+abbrev pub BigMulPanics : ℤ × ℤ → ℤ × ℤ → Type 0
+BigMulPanics x y = BigCrossedPanics x.0 x.1 y.0 y.1
+
+abbrev pub BigDivPanics : ℤ × ℤ → ℤ × ℤ → Type 0
+BigDivPanics x y = BigCrossedPanics x.0 x.1 y.1 y.0
+
+-- ---- Text
+
+-- What `{}` writes: the numerator, and `/` and the denominator unless that is 1, as `3/2` and `3`.
+abbrev pub ratio_text : ℤ × ℤ → List ℕ
+ratio_text r = cond (eqb_ℤ r.1 (pos 1)) (of_integer r.0) (of_integer r.0 ++ 47 ∷ of_integer r.1)
+
+-- What `from_str` reads: an integer n, which is n/1, or an integer n, a `/` that is the first one, and an integer d
+-- that isn't 0, which is n/d in lowest terms. `max` is the greatest value of the type.
+abbrev pub NoSlash : List ℕ → ℕ → Type 0
+NoSlash text i = (j : ℕ) → j < i → get_elem? text j ≢ Some 47
+
+abbrev pub RatioReads : ℕ → List ℕ → ℤ × ℤ → Type 0
+RatioReads max text value =
+    (NoSlash text (length text) × ReadsAsInteger max text value.0 × (value.1 ≡ pos 1))
+    ⊎ ((i : ℕ) × (n d : ℤ) × (get_elem? text i ≡ Some 47) × NoSlash text i × ReadsAsInteger max (take i text) n
+       × ReadsAsInteger max (drop (suc i) text) d × ¬ (d ≡ pos 0) × (value ≡ reduce n d))
+
+abbrev pub ParsesRatio : {Error : Type 0} → ℕ → List ℕ → Result (ℤ × ℤ) Error → Type 0
+ParsesRatio max text result = (value : ℤ × ℤ) → (result ≡ Ok value) ↔ RatioReads max text value
+
+-- Two integers around the first `/`, and a second that is 0.
+abbrev pub ZeroDenominator : ℕ → List ℕ → Type 0
+ZeroDenominator max text =
+    (i : ℕ) × (n : ℤ) × (get_elem? text i ≡ Some 47) × NoSlash text i × ReadsAsInteger max (take i text) n
+    × ReadsAsInteger max (drop (suc i) text) (pos 0)
+
+-- An error says that the denominator was 0 exactly when it was.
+abbrev pub ErrorSays : {Error : Type 0} → (Error → Bool) → ℕ → List ℕ → Result (ℤ × ℤ) Error → Type 0
+ErrorSays {Error} is_zero max text result = (e : Error) → result ≡ Err e → (is_zero e ≡ true) ↔ ZeroDenominator max text
+
+-- It panics only where `new` does, for the n and d that it read.
+abbrev pub ParseRatioPanics : ℕ → ℕ → List ℕ → Type 0
+ParseRatioPanics bits max text =
+    (i : ℕ) × (n d : ℤ) × (get_elem? text i ≡ Some 47) × NoSlash text i × ReadsAsInteger max (take i text) n
+    × ReadsAsInteger max (drop (suc i) text) d × ¬ (d ≡ pos 0) × ReducePanics bits n d
+
+-- The comparison with 0, as `floor`, `ceil` and `round` make it.
+abbrev pub sign_of : ℤ × ℤ → Ordering
+sign_of r = cmp (steps r (pos 0, pos 1)) r (pos 0, pos 1)
+
+abbrev pub SignPanics : ℕ → ℤ × ℤ → Type 0
+SignPanics bits r = CmpPanics bits (steps r (pos 0, pos 1)) r (pos 0, pos 1)
+
+-- ---- Rounding
+
+-- Below 0, `floor` divides (numer - denom + 1) by denom; else it divides numer by denom. `ceil` is the mirror.
+abbrev pub floor : ℤ × ℤ → ℤ × ℤ
+floor r = cond (is_less (sign_of r)) ((r.0 -ℤ r.1 +ℤ pos 1) /ℤ r.1, pos 1) (r.0 /ℤ r.1, pos 1)
+
+abbrev pub FloorPanics : ℕ → ℤ × ℤ → Type 0
+FloorPanics bits r =
+    SignPanics bits r
+    ⊎ ((is_less (sign_of r) ≡ true)
+       × ((¬ Fits true bits (r.0 -ℤ r.1)) ⊎ (¬ Fits true bits (r.0 -ℤ r.1 +ℤ pos 1))
+          ⊎ (¬ CanDivide true bits (r.0 -ℤ r.1 +ℤ pos 1) r.1)))
+    ⊎ ((is_less (sign_of r) ≡ false) × ¬ CanDivide true bits r.0 r.1)
+
+abbrev pub ceil : ℤ × ℤ → ℤ × ℤ
+ceil r = cond (is_less (sign_of r)) (r.0 /ℤ r.1, pos 1) ((r.0 +ℤ r.1 -ℤ pos 1) /ℤ r.1, pos 1)
+
+abbrev pub CeilPanics : ℕ → ℤ × ℤ → Type 0
+CeilPanics bits r =
+    SignPanics bits r
+    ⊎ ((is_less (sign_of r) ≡ true) × ¬ CanDivide true bits r.0 r.1)
+    ⊎ ((is_less (sign_of r) ≡ false)
+       × ((¬ Fits true bits (r.0 +ℤ r.1)) ⊎ (¬ Fits true bits (r.0 +ℤ r.1 -ℤ pos 1))
+          ⊎ (¬ CanDivide true bits (r.0 +ℤ r.1 -ℤ pos 1) r.1)))
+
+-- `round`: the part after the integer part, made positive by subtracting it from 0, is compared with 1/2.
+abbrev pub unsigned_fract : ℤ × ℤ → ℤ × ℤ
+unsigned_fract r = cond (is_less (sign_of (fract r))) (sub (pos 0, pos 1) (fract r)) (fract r)
+
+abbrev pub even : ℤ → Bool
+even n = eqb_ℤ (n %ℤ pos 2) (pos 0)
+
+abbrev pub half_or_more : ℤ × ℤ → Bool
+half_or_more f = cond (even f.1) (leb_ℤ (f.1 /ℤ pos 2) f.0) (leb_ℤ (f.1 /ℤ pos 2 +ℤ pos 1) f.0)
+
+abbrev pub round : ℤ × ℤ → ℤ × ℤ
+round r =
+    cond (half_or_more (unsigned_fract r))
+      (cond (is_less (sign_of r)) (sub (trunc r) (pos 1, pos 1)) (add (trunc r) (pos 1, pos 1)))
+      (trunc r)
+
+abbrev pub RoundPanics : ℕ → ℤ × ℤ → Type 0
+RoundPanics bits r =
+    (¬ CanDivide true bits r.0 r.1)
+    ⊎ SignPanics bits (fract r)
+    ⊎ ((is_less (sign_of (fract r)) ≡ true) × SubPanics bits (pos 0, pos 1) (fract r))
+    ⊎ ((even (unsigned_fract r).1 ≡ false) × ¬ Fits true bits ((unsigned_fract r).1 /ℤ pos 2 +ℤ pos 1))
+    ⊎ ((half_or_more (unsigned_fract r) ≡ true)
+       × (SignPanics bits r
+          ⊎ ((is_less (sign_of r) ≡ true) × SubPanics bits (trunc r) (pos 1, pos 1))
+          ⊎ ((is_less (sign_of r) ≡ false) × AddPanics bits (trunc r) (pos 1, pos 1))))
+
+-- ---- Checked arithmetic
+
+abbrev pub fits : ℕ → ℤ → Bool
+fits bits n = leb_ℤ (least true bits) n && leb_ℤ n (greatest true bits)
+
+-- `checked_add` and `checked_sub`: the denominator over the gcd, times the other one, and the numerators scaled to it,
+-- each step `None` if it overflows, then `new`.
+abbrev pub common : ℤ × ℤ → ℤ × ℤ → ℤ
+common a b = (a.1 /ℤ gcd_of a.1 b.1) *ℤ b.1
+
+abbrev pub left : ℤ × ℤ → ℤ × ℤ → ℤ
+left a b = (common a b /ℤ a.1) *ℤ a.0
+
+abbrev pub right : ℤ × ℤ → ℤ × ℤ → ℤ
+right a b = (common a b /ℤ b.1) *ℤ b.0
+
+abbrev pub checked_join : ℕ → (ℤ → ℤ → ℤ) → ℤ × ℤ → ℤ × ℤ → Option (ℤ × ℤ)
+checked_join bits join a b =
+    cond (fits bits (common a b))
+      (cond (fits bits (left a b))
+        (cond (fits bits (right a b))
+          (cond (fits bits (join (left a b) (right a b))) (Some (reduce (join (left a b) (right a b)) (common a b)))
+            None)
+          None)
+        None)
+      None
+
+abbrev pub CheckedJoinPanics : ℕ → (ℤ → ℤ → ℤ) → ℤ × ℤ → ℤ × ℤ → Type 0
+CheckedJoinPanics bits join a b =
+    (¬ Fits true bits (gcd_of a.1 b.1)) ⊎ (¬ CanDivide true bits a.1 (gcd_of a.1 b.1))
+    ⊎ ((fits bits (common a b) ≡ true)
+       × ((¬ CanDivide true bits (common a b) a.1)
+          ⊎ ((fits bits (left a b) ≡ true)
+             × ((¬ CanDivide true bits (common a b) b.1)
+                ⊎ ((fits bits (right a b) ≡ true) × (fits bits (join (left a b) (right a b)) ≡ true)
+                   × ReducePanics bits (join (left a b) (right a b)) (common a b))))))
+
+-- `checked_mul`: as `mul`, but `None` where a product overflows. `checked_div` is `checked_mul` by the reciprocal.
+abbrev pub checked_crossed : ℕ → ℤ → ℤ → ℤ → ℤ → Option (ℤ × ℤ)
+checked_crossed bits a b c d =
+    cond (fits bits (crossed a b c d).0)
+      (cond (fits bits (crossed a b c d).1) (Some (reduce (crossed a b c d).0 (crossed a b c d).1)) None) None
+
+abbrev pub CheckedCrossedPanics : ℕ → ℤ → ℤ → ℤ → ℤ → Type 0
+CheckedCrossedPanics bits a b c d =
+    (¬ Fits true bits (gcd_of a d)) ⊎ (¬ Fits true bits (gcd_of b c))
+    ⊎ (¬ CanDivide true bits a (gcd_of a d)) ⊎ (¬ CanDivide true bits c (gcd_of b c))
+    ⊎ ((fits bits (a /ℤ gcd_of a d *ℤ (c /ℤ gcd_of b c)) ≡ true)
+       × ((¬ CanDivide true bits b (gcd_of b c)) ⊎ (¬ CanDivide true bits d (gcd_of a d))
+          ⊎ ((fits bits (crossed a b c d).1 ≡ true) × ReducePanics bits (crossed a b c d).0 (crossed a b c d).1)))
+
+-- `checked_div` puts the result in lowest terms itself: `None` where the denominator is 0, or negating the parts
+-- overflows.
+abbrev pub checked_reduce : ℕ → ℤ → ℤ → Option (ℤ × ℤ)
+checked_reduce bits n d =
+    cond (eqb_ℤ d (pos 0)) None
+      (cond (eqb_ℤ n (pos 0)) (Some (pos 0, pos 1))
+        (cond (eqb_ℤ n d) (Some (pos 1, pos 1))
+          (cond (ltb_ℤ (d /ℤ gcd_of n d) (pos 0))
+            (cond (fits bits (neg_ℤ (n /ℤ gcd_of n d)))
+              (cond (fits bits (neg_ℤ (d /ℤ gcd_of n d))) (Some (neg_ℤ (n /ℤ gcd_of n d), neg_ℤ (d /ℤ gcd_of n d)))
+                None)
+              None)
+            (Some (n /ℤ gcd_of n d, d /ℤ gcd_of n d)))))
+
+abbrev pub checked_div : ℕ → ℤ × ℤ → ℤ × ℤ → Option (ℤ × ℤ)
+checked_div bits x y =
+    cond (eqb_ℤ y.0 (pos 0)) None
+      (cond (eqb_ℤ x.1 y.1) (checked_reduce bits x.0 y.0)
+        (cond (eqb_ℤ x.0 y.0) (checked_reduce bits y.1 x.1)
+          (cond (fits bits (crossed x.0 x.1 y.1 y.0).0)
+            (cond (fits bits (crossed x.0 x.1 y.1 y.0).1)
+              (checked_reduce bits (crossed x.0 x.1 y.1 y.0).0 (crossed x.0 x.1 y.1 y.0).1) None)
+            None)))
+
+abbrev pub CheckedDivPanics : ℕ → ℤ × ℤ → ℤ × ℤ → Type 0
+CheckedDivPanics bits x y =
+    (eqb_ℤ y.0 (pos 0) ≡ false) × (eqb_ℤ x.1 y.1 ≡ false) × (eqb_ℤ x.0 y.0 ≡ false)
+    × ((¬ Fits true bits (gcd_of x.0 y.0)) ⊎ (¬ Fits true bits (gcd_of x.1 y.1))
+       ⊎ (¬ CanDivide true bits x.0 (gcd_of x.0 y.0)) ⊎ (¬ CanDivide true bits y.1 (gcd_of x.1 y.1))
+       ⊎ ((fits bits (crossed x.0 x.1 y.1 y.0).0 ≡ true)
+          × ((¬ CanDivide true bits x.1 (gcd_of x.1 y.1)) ⊎ (¬ CanDivide true bits y.0 (gcd_of x.0 y.0)))))

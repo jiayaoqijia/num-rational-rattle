@@ -1,0 +1,250 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Stein's binary method, and the test of a power for roots.
+from RattleGenerated.Prelude use ThisTarget
+mod Gcd {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+use Rattle.num_integer.crate.needs {𝓁} as needs
+from Rattle.num_integer.specs use gcd
+from Rattle.num_integer.specs.Lemmas.Divisors use gcd_below, gcd_comm, gcd_less, gcd_of_zero, gcd_same, gcd_with_twos, gcd_with_zero
+from RattleGenerated.Prelude use false, inl, inr, true, ◌⊎◌
+from native.Bool use ltb
+from native.Nat use div-add-mod, mod-eq_of_lt, one-le-pow, pow-le-pow_right, pow-suc
+from std.Bool use cond
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- A number is its part without factors 2, times a power of two.
+split : (a i : ℕ) → a % 2 ^ i ≡ 0 → a ≡ a / 2 ^ i * 2 ^ i
+split a i zeros = let whole = div-add-mod a (2 ^ i) in omega only (whole, zeros)
+
+-- ---- u64
+
+pub divisors-gcd_u64-returns-then-a-eq0 : needs.divisors-gcd_u64-returns-then-a-eq0-goal
+divisors-gcd_u64-returns-then-a-eq0 known =
+    subst (λ it. known.args.b ≡ gcd it known.args.b) (sym known.if-a-eq0.is) (sym (gcd_of_zero known.args.b))
+
+pub divisors-gcd_u64-returns-then-b-eq0 : needs.divisors-gcd_u64-returns-then-b-eq0-goal
+divisors-gcd_u64-returns-then-b-eq0 known =
+    subst (λ it. known.args.a ≡ gcd known.args.a it) (sym known.if-b-eq0.is) (sym (gcd_with_zero known.args.a))
+
+pub divisors-gcd_u64-loop-m-init : needs.divisors-gcd_u64-loop-m-init-goal
+divisors-gcd_u64-loop-m-init known =
+    let a = known.args.a in
+    let b = known.args.b in
+    let i = known.trailing_zeros-i.result in
+    let j = known.trailing_zeros-j.result in
+    let ta = known.trailing_zeros-i.ensures.value in
+    let tb = known.trailing_zeros-j.ensures.value in
+    let oa = ta.below_one (omega only (known.if-a-eq0.is)) in
+    let ob = tb.below_one (omega only (known.if-b-eq0.is)) in
+    let m_odd : known.m.result % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym known.m.is) oa.1 in
+    let n_odd : known.n.result % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym known.n.is) ob.1 in
+    let whole_a : a ≡ known.m.result * 2 ^ i = split a i ta.zeros ∙ ap (λ it. it * 2 ^ i) (sym known.m.is) in
+    let whole_b : b ≡ known.n.result * 2 ^ j = split b j tb.zeros ∙ ap (λ it. it * 2 ^ j) (sym known.n.is) in
+    (m_odd, n_odd, omega only (m_odd), omega only (n_odd),
+      sym (ap (λ it. gcd it b) whole_a ∙ ap (λ it. gcd (known.m.result * 2 ^ i) it) whole_b
+        ∙ gcd_with_twos known.m.result known.n.result i j m_odd n_odd),
+      oa.0, ob.0)
+
+pub divisors-gcd_u64-loop-m-preserved : needs.divisors-gcd_u64-loop-m-preserved-goal
+divisors-gcd_u64-loop-m-preserved known =
+    let inv = known.loop-m.invariant in
+    let m = known.loop-m.m in
+    let n = known.loop-m.n in
+    let s = cond (ltb known.trailing_zeros-i.result known.trailing_zeros-j.result) known.trailing_zeros-i.result known.trailing_zeros-j.result in
+    elim known.if-m-n.branch [
+      | inl way ↦
+          let t = way.trailing_zeros.ensures.value in
+          let odd_part = t.below_one (omega only (way.m-2.is, way.if-m-n.is)) in
+          let next = way.m-3.result in
+          let odd : next % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym way.m-3.is) odd_part.1 in
+          let whole : m - n ≡ next * 2 ^ way.trailing_zeros.result =
+            sym way.m-2.is ∙ split way.m-2.result way.trailing_zeros.result t.zeros
+            ∙ ap (λ it. it * 2 ^ way.trailing_zeros.result) (sym way.m-3.is) in
+          let same : gcd next n ≡ gcd m n = gcd_less m n next way.trailing_zeros.result inv.1 (omega only (way.if-m-n.is)) whole in
+          subst (λ it. (it % 2 ≡ 1) × (known.if-m-n.n % 2 ≡ 1) × (0 < it) × (0 < known.if-m-n.n) × (gcd it known.if-m-n.n * 2 ^ s ≡ gcd known.args.a known.args.b)
+              × (known.trailing_zeros-i.result < 64) × (known.trailing_zeros-j.result < 64)) (sym way.m-is)
+            (subst (λ it. (next % 2 ≡ 1) × (it % 2 ≡ 1) × (0 < next) × (0 < it)
+                × (gcd next it * 2 ^ s ≡ gcd known.args.a known.args.b)
+                × (known.trailing_zeros-i.result < 64) × (known.trailing_zeros-j.result < 64)) (sym way.n-is)
+              (odd, inv.1, omega only (odd), inv.3, ap (λ it. it * 2 ^ s) same ∙ inv.4, inv.5, inv.6))
+      | inr way ↦
+          let t = way.trailing_zeros-else-m-n.ensures.value in
+          let less : m < n = omega only (way.if-m-n.is, known.loop-m-test.is) in
+          let odd_part = t.below_one (omega only (way.n-2.is, less)) in
+          let next = way.n-3.result in
+          let odd : next % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym way.n-3.is) odd_part.1 in
+          let whole : n - m ≡ next * 2 ^ way.trailing_zeros-else-m-n.result =
+            sym way.n-2.is ∙ split way.n-2.result way.trailing_zeros-else-m-n.result t.zeros
+            ∙ ap (λ it. it * 2 ^ way.trailing_zeros-else-m-n.result) (sym way.n-3.is) in
+          let same : gcd m next ≡ gcd m n =
+            gcd_comm m next ∙ gcd_less n m next way.trailing_zeros-else-m-n.result inv.0 (omega only (less)) whole
+            ∙ gcd_comm n m in
+          subst (λ it. (it % 2 ≡ 1) × (known.if-m-n.n % 2 ≡ 1) × (0 < it) × (0 < known.if-m-n.n) × (gcd it known.if-m-n.n * 2 ^ s ≡ gcd known.args.a known.args.b)
+              × (known.trailing_zeros-i.result < 64) × (known.trailing_zeros-j.result < 64)) (sym way.m-is)
+            (subst (λ it. (m % 2 ≡ 1) × (it % 2 ≡ 1) × (0 < m) × (0 < it)
+                × (gcd m it * 2 ^ s ≡ gcd known.args.a known.args.b)
+                × (known.trailing_zeros-i.result < 64) × (known.trailing_zeros-j.result < 64)) (sym way.n-is)
+              (inv.0, odd, inv.2, omega only (odd), ap (λ it. it * 2 ^ s) same ∙ inv.4, inv.5, inv.6))
+    ]
+
+pub divisors-gcd_u64-returns : needs.divisors-gcd_u64-returns-goal
+divisors-gcd_u64-returns known =
+    let inv = known.loop-m.invariant in
+    let m = known.loop-m.m in
+    let i = known.trailing_zeros-i.result in
+    let j = known.trailing_zeros-j.result in
+    let value : known.if-i-j.value ≡ cond (ltb i j) i j =
+      elim known.if-i-j.branch [
+        | inl way ↦ way.value-is ∙ sym (grind only (way.if-i-j.is))
+        | inr way ↦ way.value-is ∙ sym (grind only (way.if-i-j.is))
+      ] in
+    let whole : m * 2 ^ known.if-i-j.value ≡ gcd known.args.a known.args.b =
+      ap (λ it. it * 2 ^ known.if-i-j.value) (sym (gcd_same m) ∙ ap (λ it. gcd m it) known.loop-m-test.is)
+      ∙ ap (λ it. gcd m known.loop-m.n * 2 ^ it) value ∙ inv.4 in
+    let small = gcd_below known.args.a known.args.b (2 ^ 64) known.ranges.a known.ranges.b in
+    ap (λ it. it % 2 ^ 64) whole ∙ mod-eq_of_lt small
+
+-- ---- The test of a power, u64
+
+pub roots-power_at_most_u64-returns-then-x-eq0 : needs.roots-power_at_most_u64-returns-then-x-eq0-goal
+roots-power_at_most_u64-returns-then-x-eq0 known =
+    (λ bad. absurd (cc (bad)),
+      λ at_most. absurd (omega only (at_most, one-le-pow known.args.n known.args.c known.requires, known.if-x-eq0.is)))
+
+pub roots-power_at_most_u64-returns-then-next-x : needs.roots-power_at_most_u64-returns-then-next-x-goal
+roots-power_at_most_u64-returns-then-next-x known =
+    let inv = known.loop-k.invariant in
+    let c = known.args.c in
+    let k = known.loop-k.k in
+    let next : known.in-Some.field-0 ≡ known.loop-k.power * c = grind (known.checked_mul.ensures.value, known.in-Some.is) in
+    let mono = pow-le-pow_right {n = c} known.requires {i = suc k} {j = known.args.n} known.loop-k-test.is in
+    let step : c ^ suc k ≡ known.loop-k.power * c = pow-suc c k ∙ ap (λ it. it * c) (sym inv.0) in
+    (λ bad. absurd (cc (bad)), λ at_most. absurd (omega only (at_most, mono, step, next, known.if-next-x.is)))
+
+pub roots-power_at_most_u64-returns-in-None : needs.roots-power_at_most_u64-returns-in-None-goal
+roots-power_at_most_u64-returns-in-None known =
+    let inv = known.loop-k.invariant in
+    let c = known.args.c in
+    let k = known.loop-k.k in
+    let over : 2 ^ 64 ≤ known.loop-k.power * c = grind (known.checked_mul.ensures.value, known.in-None.is) in
+    let mono = pow-le-pow_right {n = c} known.requires {i = suc k} {j = known.args.n} known.loop-k-test.is in
+    let step : c ^ suc k ≡ known.loop-k.power * c = pow-suc c k ∙ ap (λ it. it * c) (sym inv.0) in
+    (λ bad. absurd (cc (bad)), λ at_most. absurd (omega only (at_most, mono, step, over, known.ranges.x)))
+
+-- ---- u128
+
+pub divisors-gcd_u128-returns-then-a-eq0 : needs.divisors-gcd_u128-returns-then-a-eq0-goal
+divisors-gcd_u128-returns-then-a-eq0 known =
+    subst (λ it. known.args.b ≡ gcd it known.args.b) (sym known.if-a-eq0.is) (sym (gcd_of_zero known.args.b))
+
+pub divisors-gcd_u128-returns-then-b-eq0 : needs.divisors-gcd_u128-returns-then-b-eq0-goal
+divisors-gcd_u128-returns-then-b-eq0 known =
+    subst (λ it. known.args.a ≡ gcd known.args.a it) (sym known.if-b-eq0.is) (sym (gcd_with_zero known.args.a))
+
+pub divisors-gcd_u128-loop-m-init : needs.divisors-gcd_u128-loop-m-init-goal
+divisors-gcd_u128-loop-m-init known =
+    let a = known.args.a in
+    let b = known.args.b in
+    let i = known.trailing_zeros-i.result in
+    let j = known.trailing_zeros-j.result in
+    let ta = known.trailing_zeros-i.ensures.value in
+    let tb = known.trailing_zeros-j.ensures.value in
+    let oa = ta.below_one (omega only (known.if-a-eq0.is)) in
+    let ob = tb.below_one (omega only (known.if-b-eq0.is)) in
+    let m_odd : known.m.result % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym known.m.is) oa.1 in
+    let n_odd : known.n.result % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym known.n.is) ob.1 in
+    let whole_a : a ≡ known.m.result * 2 ^ i = split a i ta.zeros ∙ ap (λ it. it * 2 ^ i) (sym known.m.is) in
+    let whole_b : b ≡ known.n.result * 2 ^ j = split b j tb.zeros ∙ ap (λ it. it * 2 ^ j) (sym known.n.is) in
+    (m_odd, n_odd, omega only (m_odd), omega only (n_odd),
+      sym (ap (λ it. gcd it b) whole_a ∙ ap (λ it. gcd (known.m.result * 2 ^ i) it) whole_b
+        ∙ gcd_with_twos known.m.result known.n.result i j m_odd n_odd),
+      oa.0, ob.0)
+
+pub divisors-gcd_u128-loop-m-preserved : needs.divisors-gcd_u128-loop-m-preserved-goal
+divisors-gcd_u128-loop-m-preserved known =
+    let inv = known.loop-m.invariant in
+    let m = known.loop-m.m in
+    let n = known.loop-m.n in
+    let s = cond (ltb known.trailing_zeros-i.result known.trailing_zeros-j.result) known.trailing_zeros-i.result known.trailing_zeros-j.result in
+    elim known.if-m-n.branch [
+      | inl way ↦
+          let t = way.trailing_zeros.ensures.value in
+          let odd_part = t.below_one (omega only (way.m-2.is, way.if-m-n.is)) in
+          let next = way.m-3.result in
+          let odd : next % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym way.m-3.is) odd_part.1 in
+          let whole : m - n ≡ next * 2 ^ way.trailing_zeros.result =
+            sym way.m-2.is ∙ split way.m-2.result way.trailing_zeros.result t.zeros
+            ∙ ap (λ it. it * 2 ^ way.trailing_zeros.result) (sym way.m-3.is) in
+          let same : gcd next n ≡ gcd m n = gcd_less m n next way.trailing_zeros.result inv.1 (omega only (way.if-m-n.is)) whole in
+          subst (λ it. (it % 2 ≡ 1) × (known.if-m-n.n % 2 ≡ 1) × (0 < it) × (0 < known.if-m-n.n) × (gcd it known.if-m-n.n * 2 ^ s ≡ gcd known.args.a known.args.b)
+              × (known.trailing_zeros-i.result < 128) × (known.trailing_zeros-j.result < 128)) (sym way.m-is)
+            (subst (λ it. (next % 2 ≡ 1) × (it % 2 ≡ 1) × (0 < next) × (0 < it)
+                × (gcd next it * 2 ^ s ≡ gcd known.args.a known.args.b)
+                × (known.trailing_zeros-i.result < 128) × (known.trailing_zeros-j.result < 128)) (sym way.n-is)
+              (odd, inv.1, omega only (odd), inv.3, ap (λ it. it * 2 ^ s) same ∙ inv.4, inv.5, inv.6))
+      | inr way ↦
+          let t = way.trailing_zeros-else-m-n.ensures.value in
+          let less : m < n = omega only (way.if-m-n.is, known.loop-m-test.is) in
+          let odd_part = t.below_one (omega only (way.n-2.is, less)) in
+          let next = way.n-3.result in
+          let odd : next % 2 ≡ 1 = subst (λ it. it % 2 ≡ 1) (sym way.n-3.is) odd_part.1 in
+          let whole : n - m ≡ next * 2 ^ way.trailing_zeros-else-m-n.result =
+            sym way.n-2.is ∙ split way.n-2.result way.trailing_zeros-else-m-n.result t.zeros
+            ∙ ap (λ it. it * 2 ^ way.trailing_zeros-else-m-n.result) (sym way.n-3.is) in
+          let same : gcd m next ≡ gcd m n =
+            gcd_comm m next ∙ gcd_less n m next way.trailing_zeros-else-m-n.result inv.0 (omega only (less)) whole
+            ∙ gcd_comm n m in
+          subst (λ it. (it % 2 ≡ 1) × (known.if-m-n.n % 2 ≡ 1) × (0 < it) × (0 < known.if-m-n.n) × (gcd it known.if-m-n.n * 2 ^ s ≡ gcd known.args.a known.args.b)
+              × (known.trailing_zeros-i.result < 128) × (known.trailing_zeros-j.result < 128)) (sym way.m-is)
+            (subst (λ it. (m % 2 ≡ 1) × (it % 2 ≡ 1) × (0 < m) × (0 < it)
+                × (gcd m it * 2 ^ s ≡ gcd known.args.a known.args.b)
+                × (known.trailing_zeros-i.result < 128) × (known.trailing_zeros-j.result < 128)) (sym way.n-is)
+              (inv.0, odd, inv.2, omega only (odd), ap (λ it. it * 2 ^ s) same ∙ inv.4, inv.5, inv.6))
+    ]
+
+pub divisors-gcd_u128-returns : needs.divisors-gcd_u128-returns-goal
+divisors-gcd_u128-returns known =
+    let inv = known.loop-m.invariant in
+    let m = known.loop-m.m in
+    let i = known.trailing_zeros-i.result in
+    let j = known.trailing_zeros-j.result in
+    let value : known.if-i-j.value ≡ cond (ltb i j) i j =
+      elim known.if-i-j.branch [
+        | inl way ↦ way.value-is ∙ sym (grind only (way.if-i-j.is))
+        | inr way ↦ way.value-is ∙ sym (grind only (way.if-i-j.is))
+      ] in
+    let whole : m * 2 ^ known.if-i-j.value ≡ gcd known.args.a known.args.b =
+      ap (λ it. it * 2 ^ known.if-i-j.value) (sym (gcd_same m) ∙ ap (λ it. gcd m it) known.loop-m-test.is)
+      ∙ ap (λ it. gcd m known.loop-m.n * 2 ^ it) value ∙ inv.4 in
+    let small = gcd_below known.args.a known.args.b (2 ^ 128) known.ranges.a known.ranges.b in
+    ap (λ it. it % 2 ^ 128) whole ∙ mod-eq_of_lt small
+
+-- ---- The test of a power, u128
+
+pub roots-power_at_most_u128-returns-then-x-eq0 : needs.roots-power_at_most_u128-returns-then-x-eq0-goal
+roots-power_at_most_u128-returns-then-x-eq0 known =
+    (λ bad. absurd (cc (bad)),
+      λ at_most. absurd (omega only (at_most, one-le-pow known.args.n known.args.c known.requires, known.if-x-eq0.is)))
+
+pub roots-power_at_most_u128-returns-then-next-x : needs.roots-power_at_most_u128-returns-then-next-x-goal
+roots-power_at_most_u128-returns-then-next-x known =
+    let inv = known.loop-k.invariant in
+    let c = known.args.c in
+    let k = known.loop-k.k in
+    let next : known.in-Some.field-0 ≡ known.loop-k.power * c = grind (known.checked_mul.ensures.value, known.in-Some.is) in
+    let mono = pow-le-pow_right {n = c} known.requires {i = suc k} {j = known.args.n} known.loop-k-test.is in
+    let step : c ^ suc k ≡ known.loop-k.power * c = pow-suc c k ∙ ap (λ it. it * c) (sym inv.0) in
+    (λ bad. absurd (cc (bad)), λ at_most. absurd (omega only (at_most, mono, step, next, known.if-next-x.is)))
+
+pub roots-power_at_most_u128-returns-in-None : needs.roots-power_at_most_u128-returns-in-None-goal
+roots-power_at_most_u128-returns-in-None known =
+    let inv = known.loop-k.invariant in
+    let c = known.args.c in
+    let k = known.loop-k.k in
+    let over : 2 ^ 128 ≤ known.loop-k.power * c = grind (known.checked_mul.ensures.value, known.in-None.is) in
+    let mono = pow-le-pow_right {n = c} known.requires {i = suc k} {j = known.args.n} known.loop-k-test.is in
+    let step : c ^ suc k ≡ known.loop-k.power * c = pow-suc c k ∙ ap (λ it. it * c) (sym inv.0) in
+    (λ bad. absurd (cc (bad)), λ at_most. absurd (omega only (at_most, mono, step, over, known.ranges.x)))

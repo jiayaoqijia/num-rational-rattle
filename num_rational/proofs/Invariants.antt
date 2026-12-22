@@ -1,0 +1,86 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The loop of `cmp`: some fuel that is enough for what is left, the comparison it gives, turned round each step,
+-- and where what is left panics.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from Rattle.num_rational.crate.given use impl-Ratio-i64-cmp-given, impl-Ratio-i32-cmp-given, impl-Ratio-i128-cmp-given
+from Rattle.num_rational.crate.given use
+    impl-Ratio-i64-power_of-given, impl-Ratio-i32-power_of-given, impl-Ratio-i128-power_of-given
+from Prim.Native.Nat use ◌-◌
+from Rattle.num_rational.specs use NoSlash, power_ℤ
+from native.List use length
+from Rattle.num_rational.crate.given use
+    impl-std-str-FromStr-for-Ratio-i64-from_str-given, impl-std-str-FromStr-for-Ratio-i32-from_str-given
+from Rattle.num_rational.specs use CmpPanics, apply, cmp, steps
+from RattleIntegers.Integer use magnitude
+from std.Path use ◌≡◌
+
+-- ---- i64
+
+abbrev pub impl-Ratio-i64-cmp {𝓁} : impl-Ratio-i64-cmp-given {𝓁, _}
+impl-Ratio-i64-cmp = record {
+  steps! = λ now. (k : ℕ) × (magnitude now.b! + magnitude now.d! ≤ k)
+    × (cmp (steps now.self!.now now.other!.now) now.self!.now now.other!.now
+       ≡ apply now.flip! (cmp (suc k) (now.a!, now.b!) (now.c!, now.d!)))
+    × (CmpPanics 64 (suc k) (now.a!, now.b!) (now.c!, now.d!)
+       → CmpPanics 64 (steps now.self!.now now.other!.now) now.self!.now now.other!.now);
+  steps!-measure = λ now. magnitude now.b! + magnitude now.d!;
+}
+
+-- ---- i32
+
+abbrev pub impl-Ratio-i32-cmp {𝓁} : impl-Ratio-i32-cmp-given {𝓁, _}
+impl-Ratio-i32-cmp = record {
+  steps! = λ now. (k : ℕ) × (magnitude now.b! + magnitude now.d! ≤ k)
+    × (cmp (steps now.self!.now now.other!.now) now.self!.now now.other!.now
+       ≡ apply now.flip! (cmp (suc k) (now.a!, now.b!) (now.c!, now.d!)))
+    × (CmpPanics 32 (suc k) (now.a!, now.b!) (now.c!, now.d!)
+       → CmpPanics 32 (steps now.self!.now now.other!.now) now.self!.now now.other!.now);
+  steps!-measure = λ now. magnitude now.b! + magnitude now.d!;
+}
+
+-- ---- i128
+
+abbrev pub impl-Ratio-i128-cmp {𝓁} : impl-Ratio-i128-cmp-given {𝓁, _}
+impl-Ratio-i128-cmp = record {
+  steps! = λ now. (k : ℕ) × (magnitude now.b! + magnitude now.d! ≤ k)
+    × (cmp (steps now.self!.now now.other!.now) now.self!.now now.other!.now
+       ≡ apply now.flip! (cmp (suc k) (now.a!, now.b!) (now.c!, now.d!)))
+    × (CmpPanics 128 (suc k) (now.a!, now.b!) (now.c!, now.d!)
+       → CmpPanics 128 (steps now.self!.now now.other!.now) now.self!.now now.other!.now);
+  steps!-measure = λ now. magnitude now.b! + magnitude now.d!;
+}
+
+abbrev pub impl-Ratio-i64-power_of {𝓁} : impl-Ratio-i64-power_of-given {𝓁, _}
+impl-Ratio-i64-power_of = record {
+  raise! = λ now. (now.acc! ≡ power_ℤ now.x! now.i!) × (now.i! ≤ now.k!);
+  raise!-measure = λ now. now.k! - now.i!;
+}
+
+abbrev pub impl-Ratio-i32-power_of {𝓁} : impl-Ratio-i32-power_of-given {𝓁, _}
+impl-Ratio-i32-power_of = record {
+  raise! = λ now. (now.acc! ≡ power_ℤ now.x! now.i!) × (now.i! ≤ now.k!);
+  raise!-measure = λ now. now.k! - now.i!;
+}
+
+abbrev pub impl-Ratio-i128-power_of {𝓁} : impl-Ratio-i128-power_of-given {𝓁, _}
+impl-Ratio-i128-power_of = record {
+  raise! = λ now. (now.acc! ≡ power_ℤ now.x! now.i!) × (now.i! ≤ now.k!);
+  raise!-measure = λ now. now.k! - now.i!;
+}
+
+abbrev pub impl-std-str-FromStr-for-Ratio-i64-from_str {𝓁} : impl-std-str-FromStr-for-Ratio-i64-from_str-given {𝓁, _}
+impl-std-str-FromStr-for-Ratio-i64-from_str = record {
+  find! = λ now. (now.bytes!.now ≡ now.text!.now) × (now.i! ≤ length now.text!.now) × NoSlash now.text!.now now.i!;
+  find!-measure = λ now. length now.bytes! - now.i!;
+}
+
+abbrev pub impl-std-str-FromStr-for-Ratio-i32-from_str {𝓁} : impl-std-str-FromStr-for-Ratio-i32-from_str-given {𝓁, _}
+impl-std-str-FromStr-for-Ratio-i32-from_str = record {
+  find! = λ now. (now.bytes!.now ≡ now.text!.now) × (now.i! ≤ length now.text!.now) × NoSlash now.text!.now now.i!;
+  find!-measure = λ now. length now.bytes! - now.i!;
+}

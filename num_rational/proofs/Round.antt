@@ -1,0 +1,57 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- `round` subtracts a negative part after the integer part from 0.
+from RattleGenerated.Prelude use ThisTarget
+mod Round {𝓁} ⦃this_target : ThisTarget⦄ where
+
+use Rattle.num_rational.crate.needs {𝓁} as needs
+from Rattle.num_rational.specs use SubPanics, cmp, fract, is_less, sign_of, steps
+from RattleGenerated.Prelude use inl, inr, true
+from RattleIntegers.Integer use pos
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- i64
+
+pub impl-Ratio-i64-round-sub-fractional!-allowed : needs.impl-Ratio-i64-round-sub-fractional!-allowed-goal
+impl-Ratio-i64-round-sub-fractional!-allowed known bad =
+    let f = known.fract-fractional!.ensures.value in
+    let z = known.zero-zero!.ensures.value in
+    let r = known.fract-fractional!.result in
+    let l1 = sym known.lt.ensures.value ∙ known.if-lt.is in
+    let l2 = subst (λ it. is_less (cmp (steps r it) r it) ≡ true) z l1 in
+    let less : is_less (sign_of (fract known.args.self!.now)) ≡ true =
+      subst (λ it. is_less (cmp (steps it (pos 0, pos 1)) it (pos 0, pos 1)) ≡ true) f l2 in
+    let s1 = subst (λ it. SubPanics 64 it r) z bad in
+    let sub : SubPanics 64 (pos 0, pos 1) (fract known.args.self!.now) = subst (λ it. SubPanics 64 (pos 0, pos 1) it) f s1 in
+    inr (inr (inl (less, sub)))
+
+-- ---- i32
+
+pub impl-Ratio-i32-round-sub-fractional!-allowed : needs.impl-Ratio-i32-round-sub-fractional!-allowed-goal
+impl-Ratio-i32-round-sub-fractional!-allowed known bad =
+    let f = known.fract-fractional!.ensures.value in
+    let z = known.zero-zero!.ensures.value in
+    let r = known.fract-fractional!.result in
+    let l1 = sym known.lt.ensures.value ∙ known.if-lt.is in
+    let l2 = subst (λ it. is_less (cmp (steps r it) r it) ≡ true) z l1 in
+    let less : is_less (sign_of (fract known.args.self!.now)) ≡ true =
+      subst (λ it. is_less (cmp (steps it (pos 0, pos 1)) it (pos 0, pos 1)) ≡ true) f l2 in
+    let s1 = subst (λ it. SubPanics 32 it r) z bad in
+    let sub : SubPanics 32 (pos 0, pos 1) (fract known.args.self!.now) = subst (λ it. SubPanics 32 (pos 0, pos 1) it) f s1 in
+    inr (inr (inl (less, sub)))
+
+-- ---- i128
+
+pub impl-Ratio-i128-round-sub-fractional!-allowed : needs.impl-Ratio-i128-round-sub-fractional!-allowed-goal
+impl-Ratio-i128-round-sub-fractional!-allowed known bad =
+    let f = known.fract-fractional!.ensures.value in
+    let z = known.zero-zero!.ensures.value in
+    let r = known.fract-fractional!.result in
+    let l1 = sym known.lt.ensures.value ∙ known.if-lt.is in
+    let l2 = subst (λ it. is_less (cmp (steps r it) r it) ≡ true) z l1 in
+    let less : is_less (sign_of (fract known.args.self!.now)) ≡ true =
+      subst (λ it. is_less (cmp (steps it (pos 0, pos 1)) it (pos 0, pos 1)) ≡ true) f l2 in
+    let s1 = subst (λ it. SubPanics 128 it r) z bad in
+    let sub : SubPanics 128 (pos 0, pos 1) (fract known.args.self!.now) = subst (λ it. SubPanics 128 (pos 0, pos 1) it) f s1 in
+    inr (inr (inl (less, sub)))

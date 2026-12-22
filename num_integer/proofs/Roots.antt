@@ -1,0 +1,205 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The root, one bit at a time, and the test of a power.
+from RattleGenerated.Prelude use ThisTarget
+mod Roots {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+use Rattle.num_integer.crate.needs {𝓁} as needs
+from Rattle.num_integer.specs.Lemmas.Powers use
+    degree_one, one_pow, places_enough, places_small, small_root, two_pow_half, wide_root, zero_pow
+from RattleGenerated.Prelude use false, inl, inr, true, ◌⊎◌
+from native.Bits use two-pow-le-two-pow, two-pow-lt-two-pow, two-pow-pos
+from native.Nat use mod-eq_of_lt, pow-le-pow_left, pow-le-pow_right, pow-suc
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- u64
+
+pub roots-root_u64-returns-then-x-lt2 : needs.roots-root_u64-returns-then-x-lt2-goal
+roots-root_u64-returns-then-x-lt2 known =
+    elim known.after-if-n-eq1-2.branch [
+      | inl way ↦ subst (λ it. (known.args.x ^ it ≤ known.args.x) × (known.args.x < (known.args.x + 1) ^ it))
+          (sym way.if-n-eq1.is) (degree_one known.args.x)
+      | inr way ↦ small_root known.args.x known.args.n way.if-x-lt2.is known.requires
+    ]
+
+pub roots-root_u64-returns-then-n-ge64 : needs.roots-root_u64-returns-then-n-ge64-goal
+roots-root_u64-returns-then-n-ge64 known =
+    wide_root known.args.x known.args.n 64 known.if-x-lt2.is known.ranges.x known.if-n-ge64.is
+
+pub roots-root_u64-loop-place-init : needs.roots-root_u64-loop-place-init-goal
+roots-root_u64-loop-place-init known =
+    let far : 2 ≤ known.args.n = omega only (known.requires, known.if-n-eq1.is) in
+    (omega only (zero_pow known.args.n known.requires),
+      subst (λ it. known.args.x < (0 + 2 ^ it) ^ known.args.n) (sym known.place.is)
+        (subst (λ it. known.args.x < it ^ known.args.n) {x = 2 ^ (63 / known.args.n + 1)} {y = 0 + 2 ^ (63 / known.args.n + 1)}
+          (omega only) (places_enough 63 known.args.n known.args.x known.requires known.ranges.x)),
+      subst (λ it. 0 + 2 ^ it ≤ 2 ^ (63 / known.args.n + 1)) (sym known.place.is) (omega only), far, known.if-n-ge64.is, omega only (known.place.is))
+
+pub roots-root_u64-overflow_shl-candidate : needs.roots-root_u64-overflow_shl-candidate-goal
+roots-root_u64-overflow_shl-candidate known =
+    let inv = known.loop-place.invariant in
+    omega only (places_small 63 known.args.n inv.3, inv.5, known.place-2.is)
+
+pub roots-root_u64-overflow_add-candidate : needs.roots-root_u64-overflow_add-candidate-goal
+roots-root_u64-overflow_add-candidate known =
+    let inv = known.loop-place.invariant in
+    let p = known.loop-place.place in
+    let low : known.place-2.result < 64 = omega only (places_small 63 known.args.n inv.3, inv.5, known.place-2.is) in
+    let small : 2 ^ known.place-2.result < 2 ^ 64 = two-pow-lt-two-pow known.place-2.result 64 low in
+    let half = two_pow_half p known.loop-place-test.is in
+    let top = two-pow-le-two-pow (63 / known.args.n + 1) 64 (omega only (places_small 63 known.args.n inv.3)) in
+    let same : (1 * 2 ^ known.place-2.result) % 2 ^ 64 ≡ 2 ^ known.place-2.result =
+      ap (λ it. it % 2 ^ 64) {x = 1 * 2 ^ known.place-2.result} {y = 2 ^ known.place-2.result} (omega only)
+      ∙ mod-eq_of_lt small in
+    let at : known.place-2.result ≡ p - 1 = known.place-2.is in
+    let halfway : 2 ^ known.place-2.result + 2 ^ known.place-2.result ≡ 2 ^ p = subst (λ it. 2 ^ it + 2 ^ it ≡ 2 ^ p) (sym at) half in
+    let big : 2 ^ (63 / known.args.n + 1) < 2 ^ 64 + 1 = omega only (top) in
+    let topmost : 2 ^ 64 ≤ 2 ^ 64 = omega only in
+    omega only (same, halfway, inv.2, top, two-pow-pos known.place-2.result, small, two-pow-lt-two-pow (63 / known.args.n + 1) 64 (omega only (places_small 63 known.args.n inv.3)))
+
+pub roots-root_u64-power_at_most_u64-requires : needs.roots-root_u64-power_at_most_u64-requires-goal
+roots-root_u64-power_at_most_u64-requires known =
+    let inv = known.loop-place.invariant in
+    let low : known.place-2.result < 64 = omega only (places_small 63 known.args.n inv.3, inv.5, known.place-2.is) in
+    let small : 2 ^ known.place-2.result < 2 ^ 64 = two-pow-lt-two-pow known.place-2.result 64 low in
+    let same : (1 * 2 ^ known.place-2.result) % 2 ^ 64 ≡ 2 ^ known.place-2.result =
+      ap (λ it. it % 2 ^ 64) {x = 1 * 2 ^ known.place-2.result} {y = 2 ^ known.place-2.result} (omega only)
+      ∙ mod-eq_of_lt small in
+    omega only (known.candidate.is, same, two-pow-pos known.place-2.result)
+
+pub roots-root_u64-loop-place-preserved : needs.roots-root_u64-loop-place-preserved-goal
+roots-root_u64-loop-place-preserved known =
+    let inv = known.loop-place.invariant in
+    let p = known.loop-place.place in
+    let low : known.place-2.result < 64 = omega only (places_small 63 known.args.n inv.3, inv.5, known.place-2.is) in
+    let small : 2 ^ known.place-2.result < 2 ^ 64 = two-pow-lt-two-pow known.place-2.result 64 low in
+    let same : (1 * 2 ^ known.place-2.result) % 2 ^ 64 ≡ 2 ^ known.place-2.result =
+      ap (λ it. it % 2 ^ 64) {x = 1 * 2 ^ known.place-2.result} {y = 2 ^ known.place-2.result} (omega only)
+      ∙ mod-eq_of_lt small in
+    let at : known.place-2.result ≡ p - 1 = known.place-2.is in
+    let halfway : 2 ^ known.place-2.result + 2 ^ known.place-2.result ≡ 2 ^ p =
+      subst (λ it. 2 ^ it + 2 ^ it ≡ 2 ^ p) (sym at) (two_pow_half p known.loop-place-test.is) in
+    let c = known.candidate.result in
+    let is_c : c ≡ known.loop-place.root + 2 ^ known.place-2.result = known.candidate.is ∙ ap (λ it. known.loop-place.root + it) same in
+    let tests = known.power_at_most_u64.ensures.value in
+    elim known.if-power_at_most_u64.branch [
+      | inl way ↦
+          let within : c ^ known.args.n ≤ known.args.x = tests.0 way.if-power_at_most_u64.is in
+          let whole : c + 2 ^ known.place-2.result ≡ known.loop-place.root + 2 ^ p = omega only (is_c, halfway) in
+          subst (λ it. (it ^ known.args.n ≤ known.args.x) × (known.args.x < (it + 2 ^ known.place-2.result) ^ known.args.n)
+              × (it + 2 ^ known.place-2.result ≤ 2 ^ (63 / known.args.n + 1)) × (2 ≤ known.args.n) × (known.args.n < 64)
+              × (known.place-2.result ≤ 63 / known.args.n + 1))
+            (sym way.root-is)
+            (within, subst (λ it. known.args.x < it ^ known.args.n) (sym whole) inv.1, omega only (whole, inv.2), inv.3, inv.4,
+              omega only (inv.5, known.place-2.is))
+      | inr way ↦
+          let beyond : known.args.x < c ^ known.args.n =
+            let cases : (c ^ known.args.n ≤ known.args.x) ⊎ (known.args.x < c ^ known.args.n) = omega only in
+            elim cases [
+              | inl at_most ↦ absurd (cc (tests.1 at_most, way.if-power_at_most_u64.is))
+              | inr more ↦ more
+            ] in
+          subst (λ it. (it ^ known.args.n ≤ known.args.x) × (known.args.x < (it + 2 ^ known.place-2.result) ^ known.args.n)
+              × (it + 2 ^ known.place-2.result ≤ 2 ^ (63 / known.args.n + 1)) × (2 ≤ known.args.n) × (known.args.n < 64)
+              × (known.place-2.result ≤ 63 / known.args.n + 1))
+            (sym way.root-is)
+            (inv.0, subst (λ it. known.args.x < it ^ known.args.n) is_c beyond,
+              omega only (inv.2, halfway, two-pow-pos known.place-2.result), inv.3, inv.4, omega only (inv.5, known.place-2.is))
+    ]
+
+-- ---- u128
+
+pub roots-root_u128-returns-then-x-lt2 : needs.roots-root_u128-returns-then-x-lt2-goal
+roots-root_u128-returns-then-x-lt2 known =
+    elim known.after-if-n-eq1-2.branch [
+      | inl way ↦ subst (λ it. (known.args.x ^ it ≤ known.args.x) × (known.args.x < (known.args.x + 1) ^ it))
+          (sym way.if-n-eq1.is) (degree_one known.args.x)
+      | inr way ↦ small_root known.args.x known.args.n way.if-x-lt2.is known.requires
+    ]
+
+pub roots-root_u128-returns-then-n-ge128 : needs.roots-root_u128-returns-then-n-ge128-goal
+roots-root_u128-returns-then-n-ge128 known =
+    wide_root known.args.x known.args.n 128 known.if-x-lt2.is known.ranges.x known.if-n-ge128.is
+
+pub roots-root_u128-loop-place-init : needs.roots-root_u128-loop-place-init-goal
+roots-root_u128-loop-place-init known =
+    let far : 2 ≤ known.args.n = omega only (known.requires, known.if-n-eq1.is) in
+    (omega only (zero_pow known.args.n known.requires),
+      subst (λ it. known.args.x < (0 + 2 ^ it) ^ known.args.n) (sym known.place.is)
+        (subst (λ it. known.args.x < it ^ known.args.n) {x = 2 ^ (127 / known.args.n + 1)} {y = 0 + 2 ^ (127 / known.args.n + 1)}
+          (omega only) (places_enough 127 known.args.n known.args.x known.requires known.ranges.x)),
+      subst (λ it. 0 + 2 ^ it ≤ 2 ^ (127 / known.args.n + 1)) (sym known.place.is) (omega only), far, known.if-n-ge128.is, omega only (known.place.is))
+
+pub roots-root_u128-overflow_shl-candidate : needs.roots-root_u128-overflow_shl-candidate-goal
+roots-root_u128-overflow_shl-candidate known =
+    let inv = known.loop-place.invariant in
+    omega only (places_small 127 known.args.n inv.3, inv.5, known.place-2.is)
+
+pub roots-root_u128-overflow_add-candidate : needs.roots-root_u128-overflow_add-candidate-goal
+roots-root_u128-overflow_add-candidate known =
+    let inv = known.loop-place.invariant in
+    let p = known.loop-place.place in
+    let low : known.place-2.result < 128 = omega only (places_small 127 known.args.n inv.3, inv.5, known.place-2.is) in
+    let small : 2 ^ known.place-2.result < 2 ^ 128 = two-pow-lt-two-pow known.place-2.result 128 low in
+    let half = two_pow_half p known.loop-place-test.is in
+    let top = two-pow-le-two-pow (127 / known.args.n + 1) 128 (omega only (places_small 127 known.args.n inv.3)) in
+    let same : (1 * 2 ^ known.place-2.result) % 2 ^ 128 ≡ 2 ^ known.place-2.result =
+      ap (λ it. it % 2 ^ 128) {x = 1 * 2 ^ known.place-2.result} {y = 2 ^ known.place-2.result} (omega only)
+      ∙ mod-eq_of_lt small in
+    let at : known.place-2.result ≡ p - 1 = known.place-2.is in
+    let halfway : 2 ^ known.place-2.result + 2 ^ known.place-2.result ≡ 2 ^ p = subst (λ it. 2 ^ it + 2 ^ it ≡ 2 ^ p) (sym at) half in
+    let big : 2 ^ (127 / known.args.n + 1) < 2 ^ 128 + 1 = omega only (top) in
+    let topmost : 2 ^ 128 ≤ 2 ^ 128 = omega only in
+    omega only (same, halfway, inv.2, top, two-pow-pos known.place-2.result, small, two-pow-lt-two-pow (127 / known.args.n + 1) 128 (omega only (places_small 127 known.args.n inv.3)))
+
+pub roots-root_u128-power_at_most_u128-requires : needs.roots-root_u128-power_at_most_u128-requires-goal
+roots-root_u128-power_at_most_u128-requires known =
+    let inv = known.loop-place.invariant in
+    let low : known.place-2.result < 128 = omega only (places_small 127 known.args.n inv.3, inv.5, known.place-2.is) in
+    let small : 2 ^ known.place-2.result < 2 ^ 128 = two-pow-lt-two-pow known.place-2.result 128 low in
+    let same : (1 * 2 ^ known.place-2.result) % 2 ^ 128 ≡ 2 ^ known.place-2.result =
+      ap (λ it. it % 2 ^ 128) {x = 1 * 2 ^ known.place-2.result} {y = 2 ^ known.place-2.result} (omega only)
+      ∙ mod-eq_of_lt small in
+    omega only (known.candidate.is, same, two-pow-pos known.place-2.result)
+
+pub roots-root_u128-loop-place-preserved : needs.roots-root_u128-loop-place-preserved-goal
+roots-root_u128-loop-place-preserved known =
+    let inv = known.loop-place.invariant in
+    let p = known.loop-place.place in
+    let low : known.place-2.result < 128 = omega only (places_small 127 known.args.n inv.3, inv.5, known.place-2.is) in
+    let small : 2 ^ known.place-2.result < 2 ^ 128 = two-pow-lt-two-pow known.place-2.result 128 low in
+    let same : (1 * 2 ^ known.place-2.result) % 2 ^ 128 ≡ 2 ^ known.place-2.result =
+      ap (λ it. it % 2 ^ 128) {x = 1 * 2 ^ known.place-2.result} {y = 2 ^ known.place-2.result} (omega only)
+      ∙ mod-eq_of_lt small in
+    let at : known.place-2.result ≡ p - 1 = known.place-2.is in
+    let halfway : 2 ^ known.place-2.result + 2 ^ known.place-2.result ≡ 2 ^ p =
+      subst (λ it. 2 ^ it + 2 ^ it ≡ 2 ^ p) (sym at) (two_pow_half p known.loop-place-test.is) in
+    let c = known.candidate.result in
+    let is_c : c ≡ known.loop-place.root + 2 ^ known.place-2.result = known.candidate.is ∙ ap (λ it. known.loop-place.root + it) same in
+    let tests = known.power_at_most_u128.ensures.value in
+    elim known.if-power_at_most_u128.branch [
+      | inl way ↦
+          let within : c ^ known.args.n ≤ known.args.x = tests.0 way.if-power_at_most_u128.is in
+          let whole : c + 2 ^ known.place-2.result ≡ known.loop-place.root + 2 ^ p = omega only (is_c, halfway) in
+          subst (λ it. (it ^ known.args.n ≤ known.args.x) × (known.args.x < (it + 2 ^ known.place-2.result) ^ known.args.n)
+              × (it + 2 ^ known.place-2.result ≤ 2 ^ (127 / known.args.n + 1)) × (2 ≤ known.args.n) × (known.args.n < 128)
+              × (known.place-2.result ≤ 127 / known.args.n + 1))
+            (sym way.root-is)
+            (within, subst (λ it. known.args.x < it ^ known.args.n) (sym whole) inv.1, omega only (whole, inv.2), inv.3, inv.4,
+              omega only (inv.5, known.place-2.is))
+      | inr way ↦
+          let beyond : known.args.x < c ^ known.args.n =
+            let cases : (c ^ known.args.n ≤ known.args.x) ⊎ (known.args.x < c ^ known.args.n) = omega only in
+            elim cases [
+              | inl at_most ↦ absurd (cc (tests.1 at_most, way.if-power_at_most_u128.is))
+              | inr more ↦ more
+            ] in
+          subst (λ it. (it ^ known.args.n ≤ known.args.x) × (known.args.x < (it + 2 ^ known.place-2.result) ^ known.args.n)
+              × (it + 2 ^ known.place-2.result ≤ 2 ^ (127 / known.args.n + 1)) × (2 ≤ known.args.n) × (known.args.n < 128)
+              × (known.place-2.result ≤ 127 / known.args.n + 1))
+            (sym way.root-is)
+            (inv.0, subst (λ it. known.args.x < it ^ known.args.n) is_c beyond,
+              omega only (inv.2, halfway, two-pow-pos known.place-2.result), inv.3, inv.4, omega only (inv.5, known.place-2.is))
+    ]

@@ -1,0 +1,132 @@
+-- Copyright 2026 The num-rational-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The order of the traits is a total order, for every value, and it is the crate's `cmp` for proper ratios.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.core.specs.Traits.Cmp use Equal, Greater, IsTotalOrder, Less, Ordering, reversed
+from Rattle.core.specs.Lemmas.Numbers.Integers.Ring use *ℤ_assoc, *ℤ_comm
+from Rattle.num_rational.specs use cmp, order, proper, reverse, steps, total_cmp
+from Rattle.num_rational.specs.Lemmas.Meaning use
+    cmp_meaning, cross_trans, equal_meaning, less_meaning, order_flip, order_scale, ring
+from RattleIntegers.Integer use eqb_ℤ, ltb_ℤ, pos, ℤ, ◌*ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use eq_of_parts, integers
+from std.Bool use Bool, cond, false, true
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub reverse_is : (o : Ordering) → reverse o ≡ reversed o
+reverse_is Less = refl
+reverse_is Equal = refl
+reverse_is Greater = refl
+
+positive : (r : ℤ × ℤ) → proper r ≡ true → pos 0 <ℤ r.1
+positive r p = grind (integers, p)
+
+less_of : (x y : ℤ) → order x y ≡ Less → ltb_ℤ x y ≡ true
+less_of x y p = sym (less_meaning x y) ∙ ap is_less' p
+  where
+    is_less' : Ordering → Bool
+    is_less' Less = true
+    is_less' Equal = false
+    is_less' Greater = false
+
+of_less : (x y : ℤ) → ltb_ℤ x y ≡ true → order x y ≡ Less
+of_less x y p = rw p refl
+
+equal_of : (x y : ℤ) → order x y ≡ Equal → x ≡ y
+equal_of x y p =
+    let e : eqb_ℤ x y ≡ true = sym (equal_meaning x y) ∙ ap is_equal' p in
+    eq_of_parts x y (grind only (e))
+  where
+    is_equal' : Ordering → Bool
+    is_equal' Less = false
+    is_equal' Equal = true
+    is_equal' Greater = false
+
+-- For proper ratios, the traits' order is the crate's `cmp`.
+pub total_is_cmp : (a b : ℤ × ℤ) → proper a ≡ true → proper b ≡ true → total_cmp a b ≡ cmp (steps a b) a b
+total_is_cmp a b pa pb = rw (pa, pb) (sym (cmp_meaning a b (positive a pa) (positive b pb)))
+
+cross : (a b : ℤ × ℤ) → Ordering
+cross a b = order (a.0 *ℤ b.1) (b.0 *ℤ a.1)
+
+-- Equal ratios compare alike with a third.
+cross_congr : (x y z : ℤ × ℤ) → pos 0 <ℤ x.1 → pos 0 <ℤ y.1 → x.0 *ℤ y.1 ≡ y.0 *ℤ x.1
+    → order (x.0 *ℤ z.1) (z.0 *ℤ x.1) ≡ order (y.0 *ℤ z.1) (z.0 *ℤ y.1)
+cross_congr x y z px py same =
+    let l : (x.0 *ℤ z.1) *ℤ y.1 ≡ (y.0 *ℤ z.1) *ℤ x.1 =
+      let a : (x.0 *ℤ z.1) *ℤ y.1 ≡ (x.0 *ℤ y.1) *ℤ z.1 = simp ring in
+      let b : (y.0 *ℤ x.1) *ℤ z.1 ≡ (y.0 *ℤ z.1) *ℤ x.1 = simp ring in
+      a ∙ ap (λ it. it *ℤ z.1) same ∙ b in
+    let r : (z.0 *ℤ x.1) *ℤ y.1 ≡ (z.0 *ℤ y.1) *ℤ x.1 = simp ring in
+    sym (order_scale (x.0 *ℤ z.1) (z.0 *ℤ x.1) y.1 py) ∙ (λ i. order (l i) (r i))
+      ∙ order_scale (y.0 *ℤ z.1) (z.0 *ℤ y.1) x.1 px
+
+antisymm : (x y : ℤ × ℤ) → total_cmp x y ≡ reversed (total_cmp y x)
+antisymm x y = by (proper x) (proper y) refl refl
+  where
+    by : (s t : Bool) → proper x ≡ s → proper y ≡ t → total_cmp x y ≡ reversed (total_cmp y x)
+    by true true s_is t_is =
+      rw (s_is, t_is) (order_flip (y.0 *ℤ x.1) (x.0 *ℤ y.1) ∙ reverse_is (order (y.0 *ℤ x.1) (x.0 *ℤ y.1)))
+    by true false s_is t_is = rw (s_is, t_is) refl
+    by false true s_is t_is = rw (s_is, t_is) refl
+    by false false s_is t_is = rw (s_is, t_is) refl
+
+trans : (x y z : ℤ × ℤ) → total_cmp x y ≡ Less → total_cmp y z ≡ Less → total_cmp x z ≡ Less
+trans x y z = by (proper x) (proper y) (proper z) refl refl refl
+  where
+    by : (s t u : Bool) → proper x ≡ s → proper y ≡ t → proper z ≡ u
+      → total_cmp x y ≡ Less → total_cmp y z ≡ Less → total_cmp x z ≡ Less
+    by true true true s_is t_is u_is xy yz =
+      let xy' : order (x.0 *ℤ y.1) (y.0 *ℤ x.1) ≡ Less = rw (s_is, t_is) at xy in
+      let yz' : order (y.0 *ℤ z.1) (z.0 *ℤ y.1) ≡ Less = rw (t_is, u_is) at yz in
+      let px = positive x s_is in
+      let py = positive y t_is in
+      let pz = positive z u_is in
+      let lt = cross_trans x y z px py pz (less_of (x.0 *ℤ y.1) (y.0 *ℤ x.1) xy') (less_of (y.0 *ℤ z.1) (z.0 *ℤ y.1) yz') in
+      rw (s_is, u_is) (of_less (x.0 *ℤ z.1) (z.0 *ℤ x.1) lt)
+    by true t false s_is t_is u_is xy yz = rw (s_is, u_is) refl
+    by true false true s_is t_is u_is xy yz =
+      let h : Greater ≡ Less = rw (t_is, u_is) at yz in absurd (cc h)
+    by false true u s_is t_is u_is xy yz = let h : Greater ≡ Less = rw (s_is, t_is) at xy in absurd (cc h)
+    by false false u s_is t_is u_is xy yz = let h : Equal ≡ Less = rw (s_is, t_is) at xy in absurd (cc h)
+
+congr : (x y z : ℤ × ℤ) → total_cmp x y ≡ Equal → total_cmp x z ≡ total_cmp y z
+congr x y z = by (proper x) (proper y) (proper z) refl refl refl
+  where
+    by : (s t u : Bool) → proper x ≡ s → proper y ≡ t → proper z ≡ u
+      → total_cmp x y ≡ Equal → total_cmp x z ≡ total_cmp y z
+    by true true true s_is t_is u_is xy =
+      let xy' : order (x.0 *ℤ y.1) (y.0 *ℤ x.1) ≡ Equal = rw (s_is, t_is) at xy in
+      let same = equal_of (x.0 *ℤ y.1) (y.0 *ℤ x.1) xy' in
+      rw (s_is, t_is, u_is) (cross_congr x y z (positive x s_is) (positive y t_is) same)
+    by true true false s_is t_is u_is xy = rw (s_is, t_is, u_is) refl
+    by true false u s_is t_is u_is xy = let h : Less ≡ Equal = rw (s_is, t_is) at xy in absurd (cc h)
+    by false true u s_is t_is u_is xy = let h : Greater ≡ Equal = rw (s_is, t_is) at xy in absurd (cc h)
+    by false false u s_is t_is u_is xy = rw (s_is, t_is) refl
+
+-- So the traits' order is lawful for every value.
+pub total_order : IsTotalOrder total_cmp
+total_order = record { antisymm = antisymm; trans = trans; congr = congr }
+
+-- The four cases of the code.
+pub total_both : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → pos 0 <ℤ b.1 → total_cmp a b ≡ cmp (steps a b) a b
+total_both a b pa pb = total_is_cmp a b (grind (integers, pa)) (grind (integers, pb))
+
+pub total_left : (a b : ℤ × ℤ) → pos 0 <ℤ a.1 → b.1 ≤ℤ pos 0 → total_cmp a b ≡ Less
+total_left a b pa nb =
+    let s : proper a ≡ true = grind (integers, pa) in
+    let t : proper b ≡ false = grind (integers, nb) in
+    rw (s, t) refl
+
+pub total_right : (a b : ℤ × ℤ) → a.1 ≤ℤ pos 0 → pos 0 <ℤ b.1 → total_cmp a b ≡ Greater
+total_right a b na pb =
+    let s : proper a ≡ false = grind (integers, na) in
+    let t : proper b ≡ true = grind (integers, pb) in
+    rw (s, t) refl
+
+pub total_neither : (a b : ℤ × ℤ) → a.1 ≤ℤ pos 0 → b.1 ≤ℤ pos 0 → total_cmp a b ≡ Equal
+total_neither a b na nb =
+    let s : proper a ≡ false = grind (integers, na) in
+    let t : proper b ≡ false = grind (integers, nb) in
+    rw (s, t) refl

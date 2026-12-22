@@ -1,0 +1,92 @@
+-- Copyright 2026 The num-integer-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Powers, for roots.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from native.Nat use
+    div-add-mod, mod-lt, mul-le-mul_left, one-le-pow, pow-add, pow-le-pow_left, pow-le-pow_right, pow-suc, pow-succ',
+    pow-zero
+from native.Bits use two-pow-le-two-pow
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub le_power : (r n : ℕ) → 0 < n → r ≤ r ^ n
+le_power zero n _ = omega only
+le_power (suc r) zero more = absurd (omega only (more))
+le_power (suc r) (suc n) _ =
+    let one = mul-le-mul_left {m = 1} {n = suc r ^ n} (suc r) (one-le-pow n (suc r) (omega only)) in
+    let step = pow-succ' (suc r) n in
+    omega only (one, step)
+
+pub below_power : (r n : ℕ) → 2 ≤ n → 2 ≤ r → r < r ^ n
+below_power r n far big =
+    let two : r ^ 2 ≤ r ^ n = pow-le-pow_right {n = r} (omega only (big)) {i = 2} {j = n} far in
+    let square : r ^ 2 ≡ r * r = pow-succ' r 1 ∙ ap (λ it. r * it) (pow-succ' r 0 ∙ ap (λ it. r * it) (pow-zero r)) ∙ omega only in
+    let double = mul-le-mul_left {m = 2} {n = r} r big in
+    omega only (two, square, double, big)
+
+-- A root of `m` of degree 2 or more is 0, 1 or below `m`.
+pub root_small : (r n m : ℕ) → 2 ≤ n → r ^ n ≤ m → (r ≤ 1) ⊎ (r < m)
+root_small r n m far within =
+    let cases : (r ≤ 1) ⊎ (2 ≤ r) = omega only in
+    elim cases [ inl small ↦ inl small | inr big ↦ inr (omega only (below_power r n far big, within)) ]
+
+-- A root is no larger than its number.
+pub root_below : (r n m : ℕ) → 0 < n → r ^ n ≤ m → r ≤ m
+root_below r n m more within = omega only (le_power r n more, within)
+
+pub two_pow_pow : (j n : ℕ) → (2 ^ j) ^ n ≡ 2 ^ (j * n)
+two_pow_pow j zero = pow-zero (2 ^ j) ∙ sym (ap (λ it. 2 ^ it) {x = j * 0} {y = 0} (omega only) ∙ pow-zero 2)
+two_pow_pow j (suc n) =
+    pow-suc (2 ^ j) n ∙ ap (λ it. it * 2 ^ j) (two_pow_pow j n) ∙ sym (pow-add 2 (j * n) j)
+    ∙ ap (λ it. 2 ^ it) {x = j * n + j} {y = j * suc n} (omega only)
+
+-- The places that a root of a number below 2^w can have.
+pub enough_places : (w n : ℕ) → 0 < n → w < (w / n + 1) * n
+enough_places w n more =
+    let whole = div-add-mod w n in
+    let small = mod-lt w more in
+    omega only (whole, small)
+
+pub places_enough : (w n x : ℕ) → 0 < n → x < 2 ^ (w + 1) → x < (2 ^ (w / n + 1)) ^ n
+places_enough w n x more small =
+    let far = two-pow-le-two-pow (w + 1) ((w / n + 1) * n) (omega only (enough_places w n more)) in
+    let same = two_pow_pow (w / n + 1) n in
+    omega only (far, same, small)
+
+pub pow_one : (x : ℕ) → x ^ 1 ≡ x
+pow_one x = pow-suc x 0 ∙ ap (λ it. it * x) (pow-zero x) ∙ omega only
+
+pub one_pow : (n : ℕ) → 1 ^ n ≡ 1
+one_pow zero = pow-zero 1
+one_pow (suc n) = pow-suc 1 n ∙ ap (λ it. it * 1) (one_pow n) ∙ omega only
+
+pub zero_pow : (n : ℕ) → 0 < n → 0 ^ n ≡ 0
+zero_pow zero more = absurd (omega only (more))
+zero_pow (suc n) _ = pow-suc 0 n ∙ omega only
+
+-- A number below 2 is its own root.
+pub small_root : (x n : ℕ) → x < 2 → 0 < n → (x ^ n ≤ x) × (x < (x + 1) ^ n)
+small_root zero n _ more = (omega only (zero_pow n more), omega only (one_pow n))
+small_root (suc zero) n _ more =
+    (omega only (one_pow n), omega only (pow-le-pow_right {n = 2} (omega only) {i = 1} {j = n} more, pow_one 2))
+small_root (suc (suc x)) _ small _ = absurd (omega only (small))
+
+pub degree_one : (x : ℕ) → (x ^ 1 ≤ x) × (x < (x + 1) ^ 1)
+degree_one x = (omega only (pow_one x), omega only (pow_one (x + 1)))
+
+-- For a degree that is at least the width, the root is 1.
+pub wide_root : (x n w : ℕ) → 2 ≤ x → x < 2 ^ w → w ≤ n → (1 ^ n ≤ x) × (x < (1 + 1) ^ n)
+wide_root x n w big small far = (omega only (one_pow n, big), omega only (small, two-pow-le-two-pow w n far))
+
+-- Halves of a power of two.
+pub two_pow_half : (p : ℕ) → 0 < p → 2 ^ (p - 1) + 2 ^ (p - 1) ≡ 2 ^ p
+two_pow_half zero more = absurd (omega only (more))
+two_pow_half (suc p) _ = ap (λ it. 2 ^ it + 2 ^ it) {x = suc p - 1} {y = p} (omega only) ∙ omega only (pow-suc 2 p)
+
+pub places_small : (w n : ℕ) → 2 ≤ n → 2 * (w / n) ≤ w
+places_small w n far =
+    let more = mul-le-mul_left {m = 2} {n = n} (w / n) far in
+    let whole = div-add-mod w n in
+    omega only (more, whole)
