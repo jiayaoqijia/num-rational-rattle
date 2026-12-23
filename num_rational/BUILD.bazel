@@ -2,6 +2,7 @@ load("@rattle//bazel:rules.bzl", "rattle_library")
 
 rattle_library(
     name = "num_rational",
+    visibility = ["//visibility:public"],
     deps = [
         "//num_bigint",
         "//num_integer",
